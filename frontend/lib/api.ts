@@ -2,6 +2,8 @@ import {
   EvaluationSummaryResponse,
   HealthResponse,
   SampleTicketsResponse,
+  TicketDetailResponse,
+  TicketHistoryListResponse,
   TriageResponse,
 } from "./types";
 
@@ -76,6 +78,35 @@ export async function triageTicket(
     method: "POST",
     body: JSON.stringify({ ticket_text: ticketText }),
   });
+}
+
+export async function fetchTicketHistory(
+  page = 1,
+  pageSize = 10
+): Promise<TicketHistoryListResponse> {
+  const search = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  return requestJson<TicketHistoryListResponse>(
+    `/api/v1/tickets?${search.toString()}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function fetchTicketById(
+  ticketId: string
+): Promise<TicketDetailResponse> {
+  return requestJson<TicketDetailResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
 }
 
 export async function fetchSampleTickets(): Promise<SampleTicketsResponse> {

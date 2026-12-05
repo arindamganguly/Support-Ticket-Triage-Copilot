@@ -23,6 +23,8 @@ export interface TriageRequest {
 }
 
 export interface TriageResponse {
+  ticket_id: string;
+  created_at: string;
   topic: TicketTopic;
   urgency: TicketUrgency;
   priority_score: number;
@@ -34,6 +36,44 @@ export interface TriageResponse {
   provider: string;
   used_fallback: boolean;
   fallback_reason: string | null;
+}
+
+export interface TicketHistoryItem {
+  ticket_id: string;
+  ticket_preview: string;
+  topic: TicketTopic;
+  urgency: TicketUrgency;
+  priority_score: number;
+  confidence: number;
+  human_review_required: boolean;
+  provider: string;
+  used_fallback: boolean;
+  created_at: string;
+}
+
+export interface TicketHistoryListResponse {
+  items: TicketHistoryItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface TicketDetailResponse {
+  ticket_id: string;
+  ticket_text: string;
+  topic: TicketTopic;
+  urgency: TicketUrgency;
+  priority_score: number;
+  confidence: number;
+  reason: string;
+  suggested_next_step: string;
+  draft_reply: string;
+  human_review_required: boolean;
+  provider: string;
+  used_fallback: boolean;
+  fallback_reason: string | null;
+  created_at: string;
 }
 
 export interface SampleTicket {

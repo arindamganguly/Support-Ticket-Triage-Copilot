@@ -1,18 +1,34 @@
+import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
+  Clock,
   Cpu,
   Info,
   ShieldAlert,
 } from "lucide-react";
-import { TriageResponse } from "@/lib/types";
+import { TicketDetailResponse, TriageResponse } from "@/lib/types";
 import { TopicBadge, UrgencyBadge } from "./urgency-badge";
 
 interface TriageResultCardProps {
-  result: TriageResponse;
+  result: TriageResponse | TicketDetailResponse;
+  showHistoryLink?: boolean;
 }
 
-export function TriageResultCard({ result }: TriageResultCardProps) {
+function formatTimestamp(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  return date.toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+export function TriageResultCard({
+  result,
+  showHistoryLink = true,
+}: TriageResultCardProps) {
   const confidencePct = Math.round(result.confidence * 100);
 
   return (
@@ -21,20 +37,44 @@ export function TriageResultCard({ result }: TriageResultCardProps) {
       className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2
-          id="triage-result-heading"
-          className="text-base font-semibold text-slate-900"
-        >
-          Triage Result
-        </h2>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-600">
-          <Cpu className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-          <span>
-            {result.used_fallback
-              ? "Demo Fallback"
-              : `Provider: ${result.provider}`}
+        <div>
+          <h2
+            id="triage-result-heading"
+            className="text-base font-semibold text-slate-900"
+          >
+            Triage Result
+          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <span className="font-mono text-[11px] font-medium text-slate-600">
+              ID: {result.ticket_id}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Clock className="h-3 w-3" aria-hidden="true" />
+              <span>{formatTimestamp(result.created_at)}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {showHistoryLink && (
+            <Link
+              href={`/history/${encodeURIComponent(result.ticket_id)}`}
+              className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              <span>Saved in History</span>
+              <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-600">
+            <Cpu className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            <span>
+              {result.used_fallback
+                ? "Demo Fallback"
+                : `Provider: ${result.provider}`}
+            </span>
           </span>
-        </span>
+        </div>
       </div>
 
       {result.used_fallback && (
@@ -42,7 +82,10 @@ export function TriageResultCard({ result }: TriageResultCardProps) {
           role="status"
           className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+          <Info
+            className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
+            aria-hidden="true"
+          />
           <div>
             <p className="font-semibold">
               Demo Fallback Result (Not Live LLM Output)

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Activity, BarChart3, Inbox } from "lucide-react";
+import { Activity, BarChart3, History, Inbox } from "lucide-react";
 import { fetchHealth } from "@/lib/api";
 import { HealthResponse } from "@/lib/types";
 
@@ -34,6 +34,7 @@ export function AppHeader() {
 
   const navItems = [
     { href: "/", label: "Triage Workspace", icon: Inbox },
+    { href: "/history", label: "Ticket History", icon: History },
     { href: "/evaluation", label: "Evaluation", icon: BarChart3 },
   ];
 
@@ -65,7 +66,10 @@ export function AppHeader() {
           >
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = pathname === item.href;
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}

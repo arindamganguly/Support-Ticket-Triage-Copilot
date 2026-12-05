@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel
 
 from app.schemas.triage import TicketTopic, TicketUrgency
@@ -19,3 +20,47 @@ class SampleTicketsResponse(BaseModel):
     total: int
     tickets: list[SampleTicket]
     dataset_note: str
+
+
+class TicketHistoryItem(BaseModel):
+    """Compact summary of a saved ticket record for paginated history lists."""
+
+    ticket_id: str
+    ticket_preview: str
+    topic: TicketTopic
+    urgency: TicketUrgency
+    priority_score: int
+    confidence: float
+    human_review_required: bool
+    provider: str
+    used_fallback: bool
+    created_at: datetime
+
+
+class TicketHistoryListResponse(BaseModel):
+    """Paginated response containing saved ticket summaries ordered newest first."""
+
+    items: list[TicketHistoryItem]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
+class TicketDetailResponse(BaseModel):
+    """Full stored ticket and saved AI triage result."""
+
+    ticket_id: str
+    ticket_text: str
+    topic: TicketTopic
+    urgency: TicketUrgency
+    priority_score: int
+    confidence: float
+    reason: str
+    suggested_next_step: str
+    draft_reply: str
+    human_review_required: bool
+    provider: str
+    used_fallback: bool
+    fallback_reason: str | None = None
+    created_at: datetime

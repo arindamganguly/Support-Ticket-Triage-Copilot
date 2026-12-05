@@ -9,7 +9,7 @@ from app.schemas.triage import (
     LLMTriageOutput,
     TicketTopic,
     TicketUrgency,
-    TriageResponse,
+    TriageAnalysis,
     URGENCY_TO_PRIORITY_SCORE,
 )
 from app.services.llm_provider import (
@@ -188,7 +188,7 @@ def _parse_and_validate_llm_output(raw_text: str) -> LLMTriageOutput:
 def deterministic_fallback_triage(
     ticket_text: str,
     fallback_reason: str,
-) -> TriageResponse:
+) -> TriageAnalysis:
     """Produce a transparent, deterministic triage result when an LLM is unavailable."""
     lowered = ticket_text.lower()
     word_count = len(ticket_text.split())
@@ -385,7 +385,7 @@ def deterministic_fallback_triage(
     else:
         draft_reply = draft_replies[selected_topic]
 
-    return TriageResponse(
+    return TriageAnalysis(
         topic=selected_topic,
         urgency=selected_urgency,
         priority_score=URGENCY_TO_PRIORITY_SCORE[selected_urgency],
@@ -411,7 +411,7 @@ class TriageService:
         self._settings = settings or get_settings()
         self._provider = provider if provider is not None else create_llm_provider(self._settings)
 
-    async def triage_ticket(self, ticket_text: str) -> TriageResponse:
+    async def triage_ticket(self, ticket_text: str) -> TriageAnalysis:
         """Triage a support ticket using the configured LLM or deterministic fallback."""
         cleaned_ticket = ticket_text.strip()
         if self._provider is None:
@@ -481,7 +481,7 @@ class TriageService:
         elif parsed_output.confidence < 0.65:
             human_review_required = True
 
-        return TriageResponse(
+        return TriageAnalysis(
             topic=parsed_output.topic,
             urgency=urgency,
             priority_score=URGENCY_TO_PRIORITY_SCORE[urgency],
