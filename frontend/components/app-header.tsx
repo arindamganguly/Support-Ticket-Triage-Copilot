@@ -1,0 +1,124 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Activity, BarChart3, Inbox } from "lucide-react";
+import { fetchHealth } from "@/lib/api";
+import { HealthResponse } from "@/lib/types";
+
+export function AppHeader() {
+  const pathname = usePathname();
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchHealth()
+      .then((data) => {
+        if (active) {
+          setHealth(data);
+          setOffline(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setHealth(null);
+          setOffline(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  const navItems = [
+    { href: "/", label: "Triage Workspace", icon: Inbox },
+    { href: "/evaluation", label: "Evaluation", icon: BarChart3 },
+  ];
+
+  return (
+    <header className="border-b border-slate-200 bg-white">
+      <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 text-lg font-semibold tracking-tight text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 rounded"
+            >
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-sm font-bold text-white">
+                ST
+              </span>
+              <span>Support Ticket Triage Copilot</span>
+            </Link>
+            <p className="mt-0.5 text-xs text-slate-500">
+              AI-assisted classification, priority scoring, and response
+              drafting for support agents
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+          <nav
+            aria-label="Primary navigation"
+            className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 ${
+                    isActive
+                      ? "bg-white text-slate-900 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+            title={
+              offline
+                ? "Cannot connect to FastAPI backend"
+                : health?.provider_configured
+                  ? `Connected to ${health.llm_provider} (${health.llm_model})`
+                  : "No LLM API key configured — using deterministic demo fallback"
+            }
+          >
+            <Activity
+              className={`h-3.5 w-3.5 ${
+                offline
+                  ? "text-rose-600"
+                  : health?.provider_configured
+                    ? "text-emerald-600"
+                    : "text-amber-600"
+              }`}
+              aria-hidden="true"
+            />
+            {offline ? (
+              <span className="text-rose-700">API Offline</span>
+            ) : health ? (
+              health.provider_configured ? (
+                <span className="text-emerald-800">
+                  {health.llm_provider} Live
+                </span>
+              ) : (
+                <span className="text-amber-800">Demo Fallback Mode</span>
+              )
+            ) : (
+              <span className="text-slate-500">Checking API…</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}

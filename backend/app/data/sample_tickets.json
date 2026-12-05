@@ -1,0 +1,212 @@
+[
+  {
+    "id": "TKT-001",
+    "ticket_text": "I was charged twice for my subscription this morning. I have attached the two transaction IDs. Please refund the duplicate payment.",
+    "expected_topic": "billing",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-002",
+    "ticket_text": "My company credit card failed during renewal today and our workspace now shows a payment past-due banner blocking new exports.",
+    "expected_topic": "billing",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-003",
+    "ticket_text": "Could you send a PDF copy of our March invoice with our VAT registration number added for our accounting records? No rush.",
+    "expected_topic": "billing",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-004",
+    "ticket_text": "I noticed a minor $5 discrepancy on last month's invoice after we removed one seat mid-cycle. Could someone explain the proration calculation when you get a chance?",
+    "expected_topic": "billing",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-005",
+    "ticket_text": "An unauthorized charge of $499 appeared on our billing statement from an unknown user account linked to our company domain. Please investigate immediately.",
+    "expected_topic": "billing",
+    "expected_urgency": "critical",
+    "expected_human_review": true
+  },
+  {
+    "id": "TKT-006",
+    "ticket_text": "THIS IS RIDICULOUS!! You billed me the annual price instead of monthly on my latest invoice! Fix my billing plan and update the invoice, I expect better service!",
+    "expected_topic": "billing",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-007",
+    "ticket_text": "Complete outage on our production workspace: every team member is getting HTTP 500 errors across the entire platform right now.",
+    "expected_topic": "technical_issue",
+    "expected_urgency": "critical",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-008",
+    "ticket_text": "Our webhook integration stopped receiving order events an hour ago, and our fulfillment pipeline is blocked until it recovers.",
+    "expected_topic": "technical_issue",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-009",
+    "ticket_text": "When I export a large CSV report with more than 5,000 rows, the browser tab freezes for about 20 seconds, though smaller exports still work.",
+    "expected_topic": "technical_issue",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-010",
+    "ticket_text": "Wondering if this is a known minor bug: the dark mode toggle on the settings page resets back to light mode whenever I refresh the browser.",
+    "expected_topic": "technical_issue",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-011",
+    "ticket_text": "After today's update, the analytics dashboard error exposes another customer's email addresses and company data in our export preview. Please look at this urgently.",
+    "expected_topic": "technical_issue",
+    "expected_urgency": "critical",
+    "expected_human_review": true
+  },
+  {
+    "id": "TKT-012",
+    "ticket_text": "Our CSV upload fails intermittently with a timeout error in Chrome, though it works when we split the file into smaller batches.",
+    "expected_topic": "technical_issue",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-013",
+    "ticket_text": "I cannot sign in after resetting my password. The reset email arrived and I set a new password, but the login form keeps rejecting it.",
+    "expected_topic": "account_access",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-014",
+    "ticket_text": "I am locked out of my paid account right before a client presentation in two hours because my authenticator app is not generating valid 2FA codes.",
+    "expected_topic": "account_access",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-015",
+    "ticket_text": "I received an alert about a suspicious login from an unknown device in another country and believe my account may be compromised.",
+    "expected_topic": "account_access",
+    "expected_urgency": "critical",
+    "expected_human_review": true
+  },
+  {
+    "id": "TKT-016",
+    "ticket_text": "I am locked out of our team admin account and none of our staff can sign in to approve payroll exports today.",
+    "expected_topic": "account_access",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-017",
+    "ticket_text": "How do I add a secondary recovery email address to my login settings so I do not lose access if I change phones later?",
+    "expected_topic": "account_access",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-018",
+    "ticket_text": "My order #ORD-4821 was marked as delivered yesterday, but the package never arrived at our reception desk and we need it for tomorrow's onboarding.",
+    "expected_topic": "order_delivery",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-019",
+    "ticket_text": "Tracking for my shipment has not updated in four days, and the courier status still says label created.",
+    "expected_topic": "order_delivery",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-020",
+    "ticket_text": "The package arrived today, but one item from the order is missing from the box while the packing slip lists everything.",
+    "expected_topic": "order_delivery",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-021",
+    "ticket_text": "Can I update the shipping address on order #ORD-5109 before it leaves the warehouse? No rush if it is still queued.",
+    "expected_topic": "order_delivery",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-022",
+    "ticket_text": "UNACCEPTABLE!! My delivery is two days late again!! Why do you keep using this courier?! I need an update on when the parcel will arrive.",
+    "expected_topic": "order_delivery",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-023",
+    "ticket_text": "Please cancel my subscription before the auto-renew date next week. I no longer need the team plan.",
+    "expected_topic": "cancellation",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-024",
+    "ticket_text": "I want to terminate my account and stop my renewal because our project has wrapped up.",
+    "expected_topic": "cancellation",
+    "expected_urgency": "medium",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-025",
+    "ticket_text": "Our annual plan renews tomorrow morning and I cannot find the button to cancel auto-renew in settings—please help stop the renewal urgently before we get billed.",
+    "expected_topic": "cancellation",
+    "expected_urgency": "high",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-026",
+    "ticket_text": "Could you let me know how I can cancel my trial plan next month when our evaluation finishes? Just planning ahead.",
+    "expected_topic": "cancellation",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-027",
+    "ticket_text": "What are your live support business hours during holidays? Just checking for our internal schedule.",
+    "expected_topic": "other",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-028",
+    "ticket_text": "Feature request: it would be helpful to export weekly summary reports directly to a PDF digest.",
+    "expected_topic": "other",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-029",
+    "ticket_text": "Could you share your current compliance documentation and privacy policy link for our vendor onboarding questionnaire?",
+    "expected_topic": "other",
+    "expected_urgency": "low",
+    "expected_human_review": false
+  },
+  {
+    "id": "TKT-030",
+    "ticket_text": "Help please, something is wrong with my account and also maybe my last payment or order.",
+    "expected_topic": "other",
+    "expected_urgency": "medium",
+    "expected_human_review": true
+  }
+]

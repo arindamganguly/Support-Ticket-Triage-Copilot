@@ -1,0 +1,105 @@
+export type TicketTopic =
+  | "billing"
+  | "technical_issue"
+  | "account_access"
+  | "order_delivery"
+  | "cancellation"
+  | "other";
+
+export type TicketUrgency = "low" | "medium" | "high" | "critical";
+
+export interface HealthResponse {
+  status: string;
+  app_name: string;
+  version: string;
+  llm_provider: string;
+  llm_model: string;
+  provider_configured: boolean;
+  fallback_mode: boolean;
+}
+
+export interface TriageRequest {
+  ticket_text: string;
+}
+
+export interface TriageResponse {
+  topic: TicketTopic;
+  urgency: TicketUrgency;
+  priority_score: number;
+  confidence: number;
+  reason: string;
+  suggested_next_step: string;
+  draft_reply: string;
+  human_review_required: boolean;
+  provider: string;
+  used_fallback: boolean;
+  fallback_reason: string | null;
+}
+
+export interface SampleTicket {
+  id: string;
+  ticket_text: string;
+  expected_topic: TicketTopic;
+  expected_urgency: TicketUrgency;
+  expected_human_review: boolean;
+}
+
+export interface SampleTicketsResponse {
+  total: number;
+  tickets: SampleTicket[];
+  dataset_note: string;
+}
+
+export interface TicketEvaluationResult {
+  id: string;
+  ticket_text: string;
+  expected_topic: TicketTopic;
+  expected_urgency: TicketUrgency;
+  predicted_topic: TicketTopic;
+  predicted_urgency: TicketUrgency;
+  priority_score: number;
+  confidence: number;
+  topic_correct: boolean;
+  urgency_correct: boolean;
+  exact_match: boolean;
+  human_review_required: boolean;
+  reason: string;
+  used_fallback: boolean;
+  provider: string;
+  error: string | null;
+}
+
+export interface EvaluationSummaryResponse {
+  total_tickets: number;
+  topic_correct: number;
+  topic_accuracy: number;
+  urgency_correct: number;
+  urgency_accuracy: number;
+  exact_match_correct: number;
+  exact_match_accuracy: number;
+  fallback_count: number;
+  fallback_rate: number;
+  manual_minutes_per_ticket: number;
+  assisted_minutes_per_ticket: number;
+  estimated_minutes_saved: number;
+  provider: string;
+  used_fallback_any: boolean;
+  dataset_note: string;
+  results: TicketEvaluationResult[];
+}
+
+export const TOPIC_LABELS: Record<TicketTopic, string> = {
+  billing: "Billing",
+  technical_issue: "Technical Issue",
+  account_access: "Account Access",
+  order_delivery: "Order / Delivery",
+  cancellation: "Cancellation",
+  other: "Other",
+};
+
+export const URGENCY_LABELS: Record<TicketUrgency, string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  critical: "Critical",
+};
