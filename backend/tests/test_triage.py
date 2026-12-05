@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 
 from app.api.routes.triage import get_triage_service
 from app.core.config import Settings
+from app.db.session import get_db
 from app.main import create_app
 from app.schemas.triage import TicketTopic, TicketUrgency
 from app.services.llm_provider import (
@@ -11,6 +12,7 @@ from app.services.llm_provider import (
     ProviderTimeoutError,
 )
 from app.services.triage_service import TriageService
+from tests.conftest import make_test_db_override
 
 
 class StubLLMProvider(LLMProvider):
@@ -31,6 +33,7 @@ class StubLLMProvider(LLMProvider):
 def _make_client_with_service(service: TriageService) -> TestClient:
     app = create_app()
     app.dependency_overrides[get_triage_service] = lambda: service
+    app.dependency_overrides[get_db] = make_test_db_override()
     return TestClient(app)
 
 
@@ -71,6 +74,8 @@ def test_triage_primary_demo_fallback_mode():
     assert data["topic"] == TicketTopic.BILLING.value
     assert data["urgency"] == TicketUrgency.HIGH.value
     assert data["priority_score"] == 3
+    assert data["ticket_id"]
+    assert data["created_at"]
     assert data["used_fallback"] is True
     assert data["provider"] == "deterministic_fallback"
     assert data["fallback_reason"] is not None

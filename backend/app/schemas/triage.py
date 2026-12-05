@@ -1,3 +1,4 @@
+from datetime import datetime
 from enum import Enum
 from pydantic import BaseModel, Field, field_validator
 
@@ -61,8 +62,8 @@ class LLMTriageOutput(BaseModel):
     human_review_required: bool = False
 
 
-class TriageResponse(BaseModel):
-    """API response returned for a triaged support ticket."""
+class TriageAnalysis(BaseModel):
+    """Validated triage analysis produced by the triage service prior to persistence."""
 
     topic: TicketTopic
     urgency: TicketUrgency
@@ -75,3 +76,10 @@ class TriageResponse(BaseModel):
     provider: str
     used_fallback: bool
     fallback_reason: str | None = None
+
+
+class TriageResponse(TriageAnalysis):
+    """API response returned for a triaged and persisted support ticket."""
+
+    ticket_id: str
+    created_at: datetime

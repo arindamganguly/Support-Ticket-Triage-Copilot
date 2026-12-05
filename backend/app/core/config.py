@@ -14,6 +14,16 @@ PLACEHOLDER_API_KEYS = {
 }
 
 
+def normalize_database_url(url: str) -> str:
+    """Normalize PostgreSQL URLs to use the psycopg v3 SQLAlchemy dialect."""
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql+psycopg://" + cleaned[len("postgres://") :]
+    if cleaned.startswith("postgresql://"):
+        return "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+    return cleaned
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
@@ -24,6 +34,10 @@ class Settings(BaseSettings):
     llm_model: str = Field(default="gemini-2.5-flash", alias="LLM_MODEL")
     frontend_origin: str = Field(default="http://localhost:3000", alias="FRONTEND_ORIGIN")
     llm_timeout_seconds: float = Field(default=20.0, alias="LLM_TIMEOUT_SECONDS")
+    database_url: str = Field(
+        default="postgresql+psycopg://postgres:postgres@localhost:5432/support_triage",
+        alias="DATABASE_URL",
+    )
 
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
@@ -31,6 +45,11 @@ class Settings(BaseSettings):
         extra="ignore",
         populate_by_name=True,
     )
+
+    @property
+    def sqlalchemy_database_url(self) -> str:
+        """Return the SQLAlchemy-compatible database URL."""
+        return normalize_database_url(self.database_url)
 
     @property
     def has_valid_api_key(self) -> bool:

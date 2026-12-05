@@ -1,7 +1,11 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
+from app.db.session import get_db
 from app.schemas.triage import TriageRequest, TriageResponse
+from app.services.ticket_history_service import _ensure_utc, save_triaged_ticket
 from app.services.triage_service import TriageService
 
 router = APIRouter(prefix="/triage", tags=["triage"])
@@ -16,6 +20,21 @@ def get_triage_service(settings: Settings = Depends(get_settings)) -> TriageServ
 async def triage_ticket(
     payload: TriageRequest,
     service: TriageService = Depends(get_triage_service),
+    db: Session = Depends(get_db),
 ) -> TriageResponse:
-    """Classify a single customer support ticket and draft an initial reply."""
-    return await service.triage_ticket(payload.ticket_text)
+    """Classify a single customer support ticket, persist it, and return the saved result."""
+    analysis = await service.triage_ticket(payload.ticket_text)
+    try:
+        saved = save_triaged_ticket(db, payload.ticket_text, analysis)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+    return TriageResponse(
+        ticket_id=saved.id,
+        created_at=_ensure_utc(saved.created_at),
+        **analysis.model_dump(),
+    )
