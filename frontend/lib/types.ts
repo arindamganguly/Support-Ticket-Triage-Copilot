@@ -8,6 +8,43 @@ export type TicketTopic =
 
 export type TicketUrgency = "low" | "medium" | "high" | "critical";
 
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+export interface RegisterRequest {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface RegisterResponse {
+  message: string;
+  user: AuthUser;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  message: string;
+  user: AuthUser;
+  csrf_token: string;
+}
+
+export interface LogoutResponse {
+  message: string;
+}
+
+export interface AuthMeResponse {
+  user: AuthUser;
+  csrf_token: string;
+}
+
 export interface HealthResponse {
   status: string;
   app_name: string;

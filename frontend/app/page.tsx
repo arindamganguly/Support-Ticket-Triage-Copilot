@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertCircle, ArrowRight, Inbox } from "lucide-react";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ReplyEditor } from "@/components/reply-editor";
 import { SampleTicketPicker } from "@/components/sample-ticket-picker";
 import { TicketInput } from "@/components/ticket-input";
@@ -13,6 +14,14 @@ const PRIMARY_DEMO_TICKET =
   "I was charged twice for my subscription this morning. I have attached the two transaction IDs. Please refund the duplicate payment.";
 
 export default function TriageWorkspacePage() {
+  return (
+    <ProtectedRoute>
+      <TriageWorkspaceContent />
+    </ProtectedRoute>
+  );
+}
+
+function TriageWorkspaceContent() {
   const [ticketText, setTicketText] = useState("");
   const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);

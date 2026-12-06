@@ -1,17 +1,31 @@
 from fastapi.testclient import TestClient
 
 from app.api.routes.triage import get_triage_service
-from app.core.config import Settings
+from app.core.config import get_settings
+from app.db.session import get_db
 from app.main import create_app
 from app.schemas.triage import TicketTopic, TicketUrgency
 from app.services.evaluation_service import clear_evaluation_cache
 from app.services.triage_service import TriageService
+from tests.conftest import make_test_db_override, make_test_settings, register_and_login
+
+
+def _make_authenticated_client() -> TestClient:
+    app = create_app()
+    test_settings = make_test_settings()
+    fallback_service = TriageService(settings=test_settings)
+    db_override, _ = make_test_db_override()
+    app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[get_triage_service] = lambda: fallback_service
+    app.dependency_overrides[get_db] = db_override
+    client = TestClient(app)
+    register_and_login(client)
+    return client
 
 
 def test_sample_tickets_cover_taxonomy_and_urgencies():
     clear_evaluation_cache()
-    app = create_app()
-    client = TestClient(app)
+    client = _make_authenticated_client()
 
     res = client.get("/api/v1/tickets/samples")
     assert res.status_code == 200
@@ -31,10 +45,7 @@ def test_sample_tickets_cover_taxonomy_and_urgencies():
 
 def test_evaluation_run_and_cached_results():
     clear_evaluation_cache()
-    app = create_app()
-    fallback_service = TriageService(settings=Settings(GEMINI_API_KEY=""))
-    app.dependency_overrides[get_triage_service] = lambda: fallback_service
-    client = TestClient(app)
+    client = _make_authenticated_client()
 
     run_res = client.post(
         "/api/v1/evaluation/run",

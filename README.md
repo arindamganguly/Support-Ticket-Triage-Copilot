@@ -1,6 +1,6 @@
 # Support Ticket Triage Copilot
 
-An AI-assisted support operations MVP built with **Next.js (App Router + TypeScript + Tailwind CSS)** and **FastAPI (Python + Pydantic + SQLAlchemy + PostgreSQL)**. It classifies incoming customer support tickets into a structured taxonomy, assigns urgency and priority scores (`1`–`4`), explains its reasoning, flags security/privacy or ambiguous tickets for human review, drafts an editable first reply, persists analyzed tickets in PostgreSQL for review in **Ticket History**, and evaluates predictions against 30 synthetic labeled tickets.
+An AI-assisted support operations MVP built with **Next.js (App Router + TypeScript + Tailwind CSS)** and **FastAPI (Python + Pydantic + SQLAlchemy + PostgreSQL)**. Support agents register and sign in securely, classify incoming customer support tickets into a structured taxonomy, assign urgency and priority scores (`1`–`4`), review grounded reasoning and human-review warnings, draft editable first replies, persist private ticket history in PostgreSQL, and evaluate predictions against 30 synthetic labeled tickets.
 
 > **Important MVP Guardrail:** This application assists human support agents. It does not send replies automatically, issue refunds, or claim that a human has reviewed a ticket.
 
@@ -8,6 +8,11 @@ An AI-assisted support operations MVP built with **Next.js (App Router + TypeScr
 
 ## Features
 
+- **User Authentication (`/register`, `/login`, session & logout)**:
+  - Registration with full name, normalized email, and password (minimum 8 characters), stored with **Argon2id** password hashes.
+  - Sign-in issuing a signed HS256 JWT stored in an `HttpOnly` cookie (`SameSite=lax`, `Secure` configurable via `COOKIE_SECURE`) plus CSRF protection (`Origin` validation + double-submit `X-CSRF-Token`) and login brute-force rate limiting.
+  - Protected frontend routes (`/`, `/history`, `/history/[ticketId]`, `/evaluation`) and protected backend endpoints returning `401 Unauthorized` when unauthenticated.
+  - Per-user ticket ownership: users can only list and open their own saved tickets (`403 Forbidden` on cross-user access).
 - **Triage Workspace (`/`)**:
   - Paste or edit a support ticket (up to 10,000 characters) with validation and character count.
   - Load any of **30 synthetic sample tickets** from a searchable drawer (with expected labels hidden on the triage result card).
@@ -16,7 +21,7 @@ An AI-assisted support operations MVP built with **Next.js (App Router + TypeScr
   - **Editable Draft Reply** panel with **Copy reply** confirmation and no automatic send action.
   - **Transparent Demo Fallback**: If no LLM API key is configured or the provider fails/times out, a deterministic fallback runs and is clearly disclosed in the UI.
 - **Ticket History (`/history` & `/history/[ticketId]`)**:
-  - Automatically persists every successful `POST /api/v1/triage` analysis in PostgreSQL (`tickets` table).
+  - Automatically persists every successful `POST /api/v1/triage` analysis in PostgreSQL (`tickets` table) associated with the authenticated user.
   - Paginated newest-first list (`GET /api/v1/tickets?page=1&page_size=10`) with compact ticket previews, topic/urgency badges, provider/fallback indicator, and responsive mobile cards.
   - Detail view (`GET /api/v1/tickets/{ticket_id}`) displays the full original ticket, stored AI result, and editable/copyable draft reply without calling the LLM again.
 - **Evaluation Dashboard (`/evaluation`)**:
@@ -30,24 +35,25 @@ An AI-assisted support operations MVP built with **Next.js (App Router + TypeScr
 
 ```text
 ├── backend/
-│   ├── alembic/              # Alembic database migrations (0001_create_tickets_table)
+│   ├── alembic/              # Alembic migrations (0001_create_tickets, 0002_add_users_and_ticket_owner)
 │   ├── alembic.ini
 │   ├── app/
-│   │   ├── api/routes/       # health, triage, tickets (samples + history), evaluation
-│   │   ├── core/config.py    # environment-based configuration (incl. DATABASE_URL)
+│   │   ├── api/routes/       # health, auth, triage, tickets (samples + history), evaluation
+│   │   ├── core/config.py    # environment-based configuration (DATABASE_URL, AUTH_SECRET, cookies)
+│   │   ├── core/security.py  # Argon2id hashing, JWT cookies, CSRF, rate limiter, get_current_user
 │   │   ├── data/             # 30 synthetic sample & evaluation tickets (JSON)
 │   │   ├── db/               # SQLAlchemy declarative base & session management
-│   │   ├── models/           # SQLAlchemy ORM models (Ticket)
+│   │   ├── models/           # SQLAlchemy ORM models (User, Ticket)
 │   │   ├── schemas/          # Pydantic request/response schemas & enums
-│   │   ├── services/         # prompt builder, LLM provider, triage, history & evaluation
-│   │   └── main.py           # FastAPI app, CORS, error handlers
+│   │   ├── services/         # prompt builder, LLM provider, auth, triage, history & evaluation
+│   │   └── main.py           # FastAPI app, credentialed CORS, error handlers
 │   ├── tests/                # pytest suite
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
-│   ├── app/                  # Next.js App Router pages (/, /history, /history/[ticketId], /evaluation)
-│   ├── components/           # reusable UI components
-│   ├── lib/                  # API client and shared TypeScript types
+│   ├── app/                  # Next.js App Router pages (/, /login, /register, /history, /history/[ticketId], /evaluation)
+│   ├── components/           # UI & auth components (AuthProvider, ProtectedRoute, LoginForm, RegisterForm)
+│   ├── lib/                  # credentialed API client, auth helpers, and shared TypeScript types
 │   ├── package.json
 │   └── .env.example
 └── README.md
@@ -91,8 +97,17 @@ source .venv/bin/activate
 
 pip install -r requirements.txt
 cp .env.example .env
-# Edit backend/.env to set DATABASE_URL (and optionally GEMINI_API_KEY)
+```
 
+Generate a strong `AUTH_SECRET` and update `backend/.env`:
+
+```bash
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Set `DATABASE_URL` and `AUTH_SECRET` (and optionally `GEMINI_API_KEY`) in `backend/.env`, then run migrations and start the server:
+
+```bash
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
@@ -111,21 +126,25 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3000` in your browser. Unauthenticated visitors are redirected to `/login`.
 
 ---
 
 ## API Endpoints
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/health` | Check backend health and LLM provider status (never exposes secrets) |
-| `POST` | `/api/v1/triage` | Analyze a ticket, save it to PostgreSQL, and return `ticket_id` + `created_at` |
-| `GET` | `/api/v1/tickets?page=1&page_size=10` | List saved tickets ordered newest first with pagination |
-| `GET` | `/api/v1/tickets/{ticket_id}` | Retrieve one saved ticket and its stored triage result (`404` if missing) |
-| `GET` | `/api/v1/tickets/samples` | Return the 30 synthetic sample tickets and expected labels |
-| `GET` | `/api/v1/evaluation/results` | Return the latest evaluation summary or compute on request |
-| `POST` | `/api/v1/evaluation/run` | Run evaluation against the 30 labeled synthetic tickets |
+| Method | Endpoint | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/v1/health` | Public | Check backend health and LLM provider status |
+| `POST` | `/api/v1/auth/register` | Public | Create a new user account (`201 Created`) |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate and set `HttpOnly` session cookie |
+| `POST` | `/api/v1/auth/logout` | Cookie + CSRF | Clear authentication and CSRF cookies |
+| `GET` | `/api/v1/auth/me` | Required | Return the current authenticated user (`401` if unauthenticated) |
+| `POST` | `/api/v1/triage` | Required | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
+| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required | List saved tickets owned by the current user, newest first |
+| `GET` | `/api/v1/tickets/{ticket_id}` | Required | Retrieve one saved ticket owned by the current user (`403` if owned by another user, `404` if missing) |
+| `GET` | `/api/v1/tickets/samples` | Required | Return the 30 synthetic sample tickets and expected labels |
+| `GET` | `/api/v1/evaluation/results` | Required | Return the latest evaluation summary or compute on request |
+| `POST` | `/api/v1/evaluation/run` | Required | Run evaluation against the 30 labeled synthetic tickets |
 
 ---
 
@@ -138,9 +157,13 @@ Open `http://localhost:3000` in your browser.
 | `LLM_PROVIDER` | `gemini` | Configured LLM provider (`gemini`) |
 | `GEMINI_API_KEY` | *(empty)* | Gemini API key. Leave placeholder/empty to use Demo Fallback Mode |
 | `LLM_MODEL` | `gemini-2.5-flash` | Gemini model identifier |
-| `FRONTEND_ORIGIN` | `http://localhost:3000` | Allowed CORS origin for the frontend |
+| `FRONTEND_ORIGIN` | `http://localhost:3000` | Exact allowed CORS origin for credentialed requests |
 | `LLM_TIMEOUT_SECONDS` | `20` | Request timeout in seconds for LLM calls |
 | `DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/support_triage` | PostgreSQL connection string used by FastAPI and Alembic |
+| `AUTH_SECRET` | *(required)* | Strong random secret (16+ chars) for signing session JWTs |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | Session cookie/JWT lifetime in minutes |
+| `COOKIE_SECURE` | `false` | Set to `true` over HTTPS in production |
+| `COOKIE_SAMESITE` | `lax` | SameSite cookie policy (`lax`, `strict`, or `none`) |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -150,12 +173,13 @@ Open `http://localhost:3000` in your browser.
 
 ---
 
-## Demonstrating Saved Ticket History
+## Demonstrating Authentication & Saved Ticket History
 
-1. Open `http://localhost:3000`, paste a ticket (or click **Load duplicate-charge demo**), and click **Analyze Ticket**.
-2. Notice the saved `ID` and **Saved in History** badge in the result card.
-3. Submit a second ticket, then open **Ticket History** in the top navigation bar (`/history`).
-4. Confirm both tickets appear in newest-first order, refresh the page to confirm persistence, and click **View** on the first ticket to inspect the stored ticket text, classification, and editable reply draft.
+1. Open `http://localhost:3000` — unauthenticated visitors are redirected to `/login`.
+2. Click **Create an account** (`/register`), enter a full name, email, and password (8+ chars), and submit.
+3. Sign in on `/login`, then verify the header displays your name and a **Logout** button.
+4. Submit a ticket in the Triage Workspace (`/`), refresh the browser (session persists), and open **Ticket History** (`/history`) to view your saved ticket.
+5. Click **Logout** and confirm revisiting `/`, `/history`, or `/evaluation` redirects back to `/login`.
 
 ---
 
@@ -183,4 +207,5 @@ npm run build
 
 - **Synthetic Evaluation Dataset:** The included 30 tickets are synthetic and intended only for MVP demonstration and sanity checking; they are not large or diverse enough to establish production-level accuracy.
 - **Estimated Time Saved:** Time-saved calculations rely on user-editable assumptions (`manual_minutes_per_ticket` vs `assisted_minutes_per_ticket`), not empirical time-motion measurements.
-- **Single-Workspace MVP:** User authentication, roles, ticket assignment, status editing, and help-desk integrations (e.g., Zendesk/Freshdesk) are not yet implemented.
+- **Day 2 Scope:** Email OTP verification, password reset, role-based access control, ticket assignment, status workflows, and help-desk integrations are reserved for later roadmap days.
+- **In-Memory Rate Limiter:** Login brute-force rate limiting uses process-local memory and is intended for single-instance local/MVP deployments.

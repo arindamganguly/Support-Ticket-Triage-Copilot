@@ -10,12 +10,21 @@ import {
   Loader2,
   SearchX,
 } from "lucide-react";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { ReplyEditor } from "@/components/reply-editor";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { ApiError, fetchTicketById } from "@/lib/api";
 import { TicketDetailResponse } from "@/lib/types";
 
 export default function TicketDetailPage() {
+  return (
+    <ProtectedRoute>
+      <TicketDetailContent />
+    </ProtectedRoute>
+  );
+}
+
+function TicketDetailContent() {
   const params = useParams<{ ticketId: string }>();
   const rawTicketId = params?.ticketId;
   const ticketId = Array.isArray(rawTicketId)

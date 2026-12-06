@@ -1,5 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -11,6 +13,13 @@ PLACEHOLDER_API_KEYS = {
     "your_api_key_here",
     "your_supported_model_name",
     "changeme",
+}
+
+PLACEHOLDER_AUTH_SECRETS = {
+    "",
+    "replace-with-a-long-random-secret",
+    "changeme",
+    "secret",
 }
 
 
@@ -38,6 +47,19 @@ class Settings(BaseSettings):
         default="postgresql+psycopg://postgres:postgres@localhost:5432/support_triage",
         alias="DATABASE_URL",
     )
+    auth_secret: str = Field(default="", alias="AUTH_SECRET")
+    access_token_expire_minutes: int = Field(default=1440, alias="ACCESS_TOKEN_EXPIRE_MINUTES")
+    cookie_secure: bool = Field(default=False, alias="COOKIE_SECURE")
+    cookie_samesite: Literal["lax", "strict", "none"] = Field(
+        default="lax", alias="COOKIE_SAMESITE"
+    )
+    cookie_domain: str | None = Field(default=None, alias="COOKIE_DOMAIN")
+    auth_cookie_name: str = Field(default="sttc_session", alias="AUTH_COOKIE_NAME")
+    csrf_cookie_name: str = Field(default="sttc_csrf", alias="CSRF_COOKIE_NAME")
+    login_rate_limit_attempts: int = Field(default=5, alias="LOGIN_RATE_LIMIT_ATTEMPTS")
+    login_rate_limit_window_seconds: int = Field(
+        default=60, alias="LOGIN_RATE_LIMIT_WINDOW_SECONDS"
+    )
 
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
@@ -62,9 +84,22 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
-        """Parse allowed CORS origins from FRONTEND_ORIGIN."""
-        origins = [item.strip() for item in self.frontend_origin.split(",") if item.strip()]
+        """Parse allowed CORS origins from FRONTEND_ORIGIN (never wildcard)."""
+        origins = [
+            item.strip().rstrip("/")
+            for item in self.frontend_origin.split(",")
+            if item.strip() and item.strip() != "*"
+        ]
         return origins or ["http://localhost:3000"]
+
+    def get_auth_secret(self) -> str:
+        """Return a validated signing secret or raise RuntimeError if missing/placeholder."""
+        secret = self.auth_secret.strip()
+        if secret.lower() in PLACEHOLDER_AUTH_SECRETS or len(secret) < 16:
+            raise RuntimeError(
+                "AUTH_SECRET must be configured with a strong secret (at least 16 characters)."
+            )
+        return secret
 
 
 @lru_cache

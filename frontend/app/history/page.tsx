@@ -1,11 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { TicketHistoryList } from "@/components/ticket-history-list";
 import { ApiError, fetchTicketHistory } from "@/lib/api";
 import { TicketHistoryListResponse } from "@/lib/types";
 
 export default function TicketHistoryPage() {
+  return (
+    <ProtectedRoute>
+      <TicketHistoryContent />
+    </ProtectedRoute>
+  );
+}
+
+function TicketHistoryContent() {
   const [data, setData] = useState<TicketHistoryListResponse | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
