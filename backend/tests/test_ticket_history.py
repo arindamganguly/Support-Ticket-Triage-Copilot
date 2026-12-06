@@ -3,12 +3,12 @@ import time
 from fastapi.testclient import TestClient
 
 from app.api.routes.triage import get_triage_service
-from app.core.config import Settings
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.main import create_app
 from app.services.llm_provider import LLMProvider
 from app.services.triage_service import TriageService
-from tests.conftest import make_test_db_override
+from tests.conftest import make_test_db_override, make_test_settings, register_and_login
 
 
 class CountingStubProvider(LLMProvider):
@@ -34,13 +34,18 @@ class CountingStubProvider(LLMProvider):
 
 def _create_client(provider: LLMProvider | None = None) -> TestClient:
     app = create_app()
+    test_settings = make_test_settings()
     service = TriageService(
-        settings=Settings(GEMINI_API_KEY=""),
+        settings=test_settings,
         provider=provider,
     )
+    db_override, _ = make_test_db_override()
+    app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_triage_service] = lambda: service
-    app.dependency_overrides[get_db] = make_test_db_override()
-    return TestClient(app)
+    app.dependency_overrides[get_db] = db_override
+    client = TestClient(app)
+    register_and_login(client)
+    return client
 
 
 def test_history_empty_state_and_invalid_ticket_does_not_persist():

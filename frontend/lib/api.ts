@@ -1,6 +1,12 @@
 import {
+  AuthMeResponse,
   EvaluationSummaryResponse,
   HealthResponse,
+  LoginRequest,
+  LoginResponse,
+  LogoutResponse,
+  RegisterRequest,
+  RegisterResponse,
   SampleTicketsResponse,
   TicketDetailResponse,
   TicketHistoryListResponse,
@@ -10,6 +16,30 @@ import {
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
+
+let inMemoryCsrfToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setCsrfToken(token: string | null): void {
+  inMemoryCsrfToken = token;
+}
+
+export function registerUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined") return null;
+  const match = document.cookie
+    .split("; ")
+    .find((row) => row.startsWith("sttc_csrf="));
+  if (!match) return null;
+  return decodeURIComponent(match.split("=").slice(1).join("="));
+}
+
+function getCsrfToken(): string | null {
+  return inMemoryCsrfToken || readCsrfCookie();
+}
 
 export class ApiError extends Error {
   status: number;
@@ -23,18 +53,30 @@ export class ApiError extends Error {
 
 async function requestJson<T>(
   path: string,
-  options?: RequestInit
+  options?: RequestInit,
+  config?: { skipUnauthorizedHandler?: boolean }
 ): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
+  const method = (options?.method || "GET").toUpperCase();
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...((options?.headers as Record<string, string>) || {}),
+  };
+
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    const csrf = getCsrfToken();
+    if (csrf) {
+      headers["X-CSRF-Token"] = csrf;
+    }
+  }
+
   let response: Response;
 
   try {
     response = await fetch(url, {
       ...options,
-      headers: {
-        "Content-Type": "application/json",
-        ...(options?.headers || {}),
-      },
+      credentials: "include",
+      headers,
     });
   } catch {
     throw new ApiError(
@@ -51,6 +93,14 @@ async function requestJson<T>(
   }
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      !config?.skipUnauthorizedHandler &&
+      unauthorizedHandler
+    ) {
+      unauthorizedHandler();
+    }
+
     const detail =
       data &&
       typeof data === "object" &&
@@ -65,10 +115,67 @@ async function requestJson<T>(
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  return requestJson<HealthResponse>("/api/v1/health", {
-    method: "GET",
-    cache: "no-store",
-  });
+  return requestJson<HealthResponse>(
+    "/api/v1/health",
+    {
+      method: "GET",
+      cache: "no-store",
+    },
+    { skipUnauthorizedHandler: true }
+  );
+}
+
+export async function registerUser(
+  payload: RegisterRequest
+): Promise<RegisterResponse> {
+  return requestJson<RegisterResponse>(
+    "/api/v1/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    { skipUnauthorizedHandler: true }
+  );
+}
+
+export async function loginUser(payload: LoginRequest): Promise<LoginResponse> {
+  const res = await requestJson<LoginResponse>(
+    "/api/v1/auth/login",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    { skipUnauthorizedHandler: true }
+  );
+  setCsrfToken(res.csrf_token);
+  return res;
+}
+
+export async function logoutUser(): Promise<LogoutResponse> {
+  try {
+    return await requestJson<LogoutResponse>(
+      "/api/v1/auth/logout",
+      {
+        method: "POST",
+      },
+      { skipUnauthorizedHandler: true }
+    );
+  } finally {
+    setCsrfToken(null);
+  }
+}
+
+export async function fetchCurrentUser(): Promise<AuthMeResponse> {
+  const res = await requestJson<AuthMeResponse>(
+    "/api/v1/auth/me",
+    {
+      method: "GET",
+      cache: "no-store",
+    },
+    { skipUnauthorizedHandler: true }
+  );
+  setCsrfToken(res.csrf_token);
+  return res;
 }
 
 export async function triageTicket(

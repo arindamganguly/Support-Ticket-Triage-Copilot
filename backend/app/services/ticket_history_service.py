@@ -13,6 +13,10 @@ from app.schemas.ticket import (
 from app.schemas.triage import TicketTopic, TicketUrgency, TriageAnalysis
 
 
+class TicketAccessDeniedError(Exception):
+    """Raised when a user attempts to access a ticket owned by another user."""
+
+
 def build_ticket_preview(ticket_text: str, max_length: int = 140) -> str:
     """Return a single-line truncated preview of the ticket text."""
     collapsed = " ".join(ticket_text.split())
@@ -32,9 +36,11 @@ def save_triaged_ticket(
     db: Session,
     ticket_text: str,
     analysis: TriageAnalysis,
+    user_id: str,
 ) -> Ticket:
-    """Persist a triaged ticket and its validated AI result to the database."""
+    """Persist a triaged ticket owned by user_id and its validated AI result."""
     record = Ticket(
+        user_id=user_id,
         ticket_text=ticket_text,
         topic=analysis.topic.value,
         urgency=analysis.urgency.value,
@@ -56,16 +62,23 @@ def save_triaged_ticket(
 
 def list_ticket_history(
     db: Session,
+    user_id: str,
     page: int = 1,
     page_size: int = 10,
 ) -> TicketHistoryListResponse:
-    """Return a paginated list of saved tickets ordered newest first."""
-    total = db.scalar(select(func.count()).select_from(Ticket)) or 0
+    """Return a paginated list of saved tickets owned by user_id, ordered newest first."""
+    total = (
+        db.scalar(
+            select(func.count()).select_from(Ticket).where(Ticket.user_id == user_id)
+        )
+        or 0
+    )
     total_pages = math.ceil(total / page_size) if total > 0 else 0
     offset = (page - 1) * page_size
 
     rows = db.scalars(
         select(Ticket)
+        .where(Ticket.user_id == user_id)
         .order_by(Ticket.created_at.desc(), Ticket.id.desc())
         .offset(offset)
         .limit(page_size)
@@ -96,11 +109,17 @@ def list_ticket_history(
     )
 
 
-def get_ticket_detail(db: Session, ticket_id: str) -> TicketDetailResponse | None:
-    """Retrieve a single stored ticket and its saved triage result by ID."""
+def get_ticket_detail(
+    db: Session,
+    ticket_id: str,
+    user_id: str,
+) -> TicketDetailResponse | None:
+    """Retrieve a stored ticket owned by user_id, raising if owned by someone else."""
     row = db.get(Ticket, ticket_id)
     if row is None:
         return None
+    if row.user_id != user_id:
+        raise TicketAccessDeniedError("You do not have permission to access this ticket.")
 
     return TicketDetailResponse(
         ticket_id=row.id,

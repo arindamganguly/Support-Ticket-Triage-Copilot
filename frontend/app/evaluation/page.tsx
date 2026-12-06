@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { EvaluationSummary } from "@/components/evaluation-summary";
 import {
   ApiError,
@@ -10,6 +11,14 @@ import {
 import { EvaluationSummaryResponse } from "@/lib/types";
 
 export default function EvaluationPage() {
+  return (
+    <ProtectedRoute>
+      <EvaluationPageContent />
+    </ProtectedRoute>
+  );
+}
+
+function EvaluationPageContent() {
   const [summary, setSummary] = useState<EvaluationSummaryResponse | null>(
     null
   );
