@@ -74,14 +74,17 @@ export function RegisterForm() {
     setSubmitting(true);
 
     try {
-      await registerUser({
+      const response = await registerUser({
         name: trimmedName,
         email: trimmedEmail,
         password,
       });
       setPassword("");
       setConfirmPassword("");
-      router.push("/login?registered=1");
+      const sentFlag = response.email_sent ? "1" : "0";
+      router.push(
+        `/verify-email?email=${encodeURIComponent(response.email)}&sent=${sentFlag}`
+      );
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);

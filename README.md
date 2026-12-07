@@ -1,6 +1,6 @@
 # Support Ticket Triage Copilot
 
-An AI-assisted support operations MVP built with **Next.js (App Router + TypeScript + Tailwind CSS)** and **FastAPI (Python + Pydantic + SQLAlchemy + PostgreSQL)**. Support agents register and sign in securely, classify incoming customer support tickets into a structured taxonomy, assign urgency and priority scores (`1`–`4`), review grounded reasoning and human-review warnings, draft editable first replies, persist private ticket history in PostgreSQL, and evaluate predictions against 30 synthetic labeled tickets.
+An AI-assisted support operations MVP built with **Next.js (App Router + TypeScript + Tailwind CSS)** and **FastAPI (Python + Pydantic + SQLAlchemy + PostgreSQL)**. Support agents register and verify their email address with a six-digit OTP, sign in securely, classify incoming customer support tickets into a structured taxonomy, assign urgency and priority scores (`1`–`4`), review grounded reasoning and human-review warnings, draft editable first replies, persist private ticket history in PostgreSQL, and evaluate predictions against 30 synthetic labeled tickets.
 
 > **Important MVP Guardrail:** This application assists human support agents. It does not send replies automatically, issue refunds, or claim that a human has reviewed a ticket.
 
@@ -8,10 +8,11 @@ An AI-assisted support operations MVP built with **Next.js (App Router + TypeScr
 
 ## Features
 
-- **User Authentication (`/register`, `/login`, session & logout)**:
-  - Registration with full name, normalized email, and password (minimum 8 characters), stored with **Argon2id** password hashes.
-  - Sign-in issuing a signed HS256 JWT stored in an `HttpOnly` cookie (`SameSite=lax`, `Secure` configurable via `COOKIE_SECURE`) plus CSRF protection (`Origin` validation + double-submit `X-CSRF-Token`) and login brute-force rate limiting.
-  - Protected frontend routes (`/`, `/history`, `/history/[ticketId]`, `/evaluation`) and protected backend endpoints returning `401 Unauthorized` when unauthenticated.
+- **User Authentication & Email OTP Verification (`/register`, `/verify-email`, `/login`)**:
+  - Registration creates an unverified account (`is_verified = false`) with **Argon2id** password hashing and emails a cryptographically secure 6-digit OTP (`secrets.randbelow`).
+  - OTPs are stored only as keyed **HMAC-SHA256** digests (`OTP_HASH_SECRET`), expire after **10 minutes**, allow at most **5 failed attempts**, and are **single-use** (resending invalidates prior active codes, with a **60-second cooldown** and **5/hour** account limit).
+  - Unverified accounts are blocked from signing in (`403 EMAIL_NOT_VERIFIED`) and blocked by backend dependencies from accessing ticket or evaluation APIs.
+  - Sign-in issues a signed HS256 JWT stored in an `HttpOnly` cookie (`SameSite=lax`, `Secure` configurable via `COOKIE_SECURE`) with CSRF protection (`Origin` validation + double-submit `X-CSRF-Token`) and login brute-force rate limiting.
   - Per-user ticket ownership: users can only list and open their own saved tickets (`403 Forbidden` on cross-user access).
 - **Triage Workspace (`/`)**:
   - Paste or edit a support ticket (up to 10,000 characters) with validation and character count.
@@ -35,24 +36,24 @@ An AI-assisted support operations MVP built with **Next.js (App Router + TypeScr
 
 ```text
 ├── backend/
-│   ├── alembic/              # Alembic migrations (0001_create_tickets, 0002_add_users_and_ticket_owner)
+│   ├── alembic/              # Alembic migrations (0001..0003_add_email_verification_otps)
 │   ├── alembic.ini
 │   ├── app/
 │   │   ├── api/routes/       # health, auth, triage, tickets (samples + history), evaluation
-│   │   ├── core/config.py    # environment-based configuration (DATABASE_URL, AUTH_SECRET, cookies)
-│   │   ├── core/security.py  # Argon2id hashing, JWT cookies, CSRF, rate limiter, get_current_user
+│   │   ├── core/config.py    # environment configuration (DB, AUTH_SECRET, SMTP, OTP)
+│   │   ├── core/security.py  # Argon2id, JWT cookies, CSRF, rate limiters, get_current_user
 │   │   ├── data/             # 30 synthetic sample & evaluation tickets (JSON)
 │   │   ├── db/               # SQLAlchemy declarative base & session management
-│   │   ├── models/           # SQLAlchemy ORM models (User, Ticket)
+│   │   ├── models/           # User, Ticket, EmailVerificationOTP
 │   │   ├── schemas/          # Pydantic request/response schemas & enums
-│   │   ├── services/         # prompt builder, LLM provider, auth, triage, history & evaluation
+│   │   ├── services/         # prompt builder, LLM provider, email, OTP, auth, triage, history, evaluation
 │   │   └── main.py           # FastAPI app, credentialed CORS, error handlers
 │   ├── tests/                # pytest suite
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
-│   ├── app/                  # Next.js App Router pages (/, /login, /register, /history, /history/[ticketId], /evaluation)
-│   ├── components/           # UI & auth components (AuthProvider, ProtectedRoute, LoginForm, RegisterForm)
+│   ├── app/                  # Next.js App Router pages (/, /login, /register, /verify-email, /history, /evaluation)
+│   ├── components/           # UI & auth components (AuthProvider, ProtectedRoute, LoginForm, RegisterForm, VerifyEmailForm)
 │   ├── lib/                  # credentialed API client, auth helpers, and shared TypeScript types
 │   ├── package.json
 │   └── .env.example
@@ -66,6 +67,7 @@ An AI-assisted support operations MVP built with **Next.js (App Router + TypeScr
 - **Python 3.11+**
 - **Node.js LTS** and **npm**
 - **PostgreSQL 14+** (local service or Docker)
+- **SMTP inbox** (for testing real emails locally, e.g. Mailpit on `localhost:1025`, or a provider sandbox SMTP account)
 - **Gemini API key** (optional — without it, the backend runs in clearly labeled Demo Fallback Mode)
 
 ---
@@ -99,13 +101,13 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Generate a strong `AUTH_SECRET` and update `backend/.env`:
+Generate separate strong secrets for `AUTH_SECRET` and `OTP_HASH_SECRET` and update `backend/.env`:
 
 ```bash
-python3 -c "import secrets; print(secrets.token_hex(32))"
+python3 -c "import secrets; print('AUTH_SECRET=' + secrets.token_hex(32)); print('OTP_HASH_SECRET=' + secrets.token_hex(32))"
 ```
 
-Set `DATABASE_URL` and `AUTH_SECRET` (and optionally `GEMINI_API_KEY`) in `backend/.env`, then run migrations and start the server:
+Configure `DATABASE_URL`, `AUTH_SECRET`, `OTP_HASH_SECRET`, and your SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS`) in `backend/.env` (for example using Mailpit locally on `SMTP_HOST=localhost`, `SMTP_PORT=1025`, `SMTP_USE_TLS=false`). Then run migrations and start the server:
 
 ```bash
 alembic upgrade head
@@ -135,16 +137,18 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | Method | Endpoint | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/v1/health` | Public | Check backend health and LLM provider status |
-| `POST` | `/api/v1/auth/register` | Public | Create a new user account (`201 Created`) |
-| `POST` | `/api/v1/auth/login` | Public | Authenticate and set `HttpOnly` session cookie |
+| `POST` | `/api/v1/auth/register` | Public | Create an unverified account and email a 6-digit OTP (`201 Created`) |
+| `POST` | `/api/v1/auth/verify-email` | Public | Verify a 6-digit OTP and mark email verified (`200 OK`, `400`, or `429`) |
+| `POST` | `/api/v1/auth/resend-verification-otp` | Public | Re-issue and email a new OTP with 60s cooldown & hourly caps (generic `200 OK`) |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate a verified user and set `HttpOnly` session cookie (`403 EMAIL_NOT_VERIFIED` if unverified) |
 | `POST` | `/api/v1/auth/logout` | Cookie + CSRF | Clear authentication and CSRF cookies |
-| `GET` | `/api/v1/auth/me` | Required | Return the current authenticated user (`401` if unauthenticated) |
-| `POST` | `/api/v1/triage` | Required | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
-| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required | List saved tickets owned by the current user, newest first |
-| `GET` | `/api/v1/tickets/{ticket_id}` | Required | Retrieve one saved ticket owned by the current user (`403` if owned by another user, `404` if missing) |
-| `GET` | `/api/v1/tickets/samples` | Required | Return the 30 synthetic sample tickets and expected labels |
-| `GET` | `/api/v1/evaluation/results` | Required | Return the latest evaluation summary or compute on request |
-| `POST` | `/api/v1/evaluation/run` | Required | Run evaluation against the 30 labeled synthetic tickets |
+| `GET` | `/api/v1/auth/me` | Required (Verified) | Return the current authenticated, verified user (`is_verified` included) |
+| `POST` | `/api/v1/triage` | Required (Verified) | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
+| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Verified) | List saved tickets owned by the current user, newest first |
+| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Verified) | Retrieve one saved ticket owned by the current user (`403` if owned by another user, `404` if missing) |
+| `GET` | `/api/v1/tickets/samples` | Required (Verified) | Return the 30 synthetic sample tickets and expected labels |
+| `GET` | `/api/v1/evaluation/results` | Required (Verified) | Return the latest evaluation summary or compute on request |
+| `POST` | `/api/v1/evaluation/run` | Required (Verified) | Run evaluation against the 30 labeled synthetic tickets |
 
 ---
 
@@ -158,12 +162,26 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `GEMINI_API_KEY` | *(empty)* | Gemini API key. Leave placeholder/empty to use Demo Fallback Mode |
 | `LLM_MODEL` | `gemini-2.5-flash` | Gemini model identifier |
 | `FRONTEND_ORIGIN` | `http://localhost:3000` | Exact allowed CORS origin for credentialed requests |
+| `FRONTEND_URL` | `http://localhost:3000` | Frontend base URL |
 | `LLM_TIMEOUT_SECONDS` | `20` | Request timeout in seconds for LLM calls |
 | `DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/support_triage` | PostgreSQL connection string used by FastAPI and Alembic |
 | `AUTH_SECRET` | *(required)* | Strong random secret (16+ chars) for signing session JWTs |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `1440` | Session cookie/JWT lifetime in minutes |
 | `COOKIE_SECURE` | `false` | Set to `true` over HTTPS in production |
 | `COOKIE_SAMESITE` | `lax` | SameSite cookie policy (`lax`, `strict`, or `none`) |
+| `SMTP_HOST` | *(empty)* | SMTP server hostname (e.g., `localhost` for Mailpit or provider host) |
+| `SMTP_PORT` | `587` | SMTP port (`587` for STARTTLS, `465` for SSL, `1025` for local Mailpit) |
+| `SMTP_USERNAME` | *(empty)* | SMTP login username |
+| `SMTP_PASSWORD` | *(empty)* | SMTP login password |
+| `SMTP_FROM_EMAIL` | `no-reply@example.com` | Verified sender email address |
+| `SMTP_FROM_NAME` | `Support Ticket Triage Copilot` | Sender display name |
+| `SMTP_USE_TLS` | `true` | Enable STARTTLS/TLS when connecting to SMTP |
+| `OTP_HASH_SECRET` | *(required)* | Separate strong random server secret (16+ chars) for HMAC-SHA256 OTP hashing |
+| `OTP_EXPIRY_MINUTES` | `10` | Minutes before an issued OTP expires |
+| `OTP_RESEND_COOLDOWN_SECONDS` | `60` | Minimum wait between OTP resend requests |
+| `OTP_MAX_ATTEMPTS` | `5` | Maximum failed OTP attempts before invalidation |
+| `OTP_MAX_SENDS_PER_HOUR` | `5` | Maximum OTPs issued per account per hour |
+| `OTP_RESEND_IP_LIMIT_PER_HOUR` | `20` | Maximum resend requests per client IP per hour |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -173,13 +191,14 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 
 ---
 
-## Demonstrating Authentication & Saved Ticket History
+## Demonstrating Email OTP Verification & Authentication
 
 1. Open `http://localhost:3000` — unauthenticated visitors are redirected to `/login`.
 2. Click **Create an account** (`/register`), enter a full name, email, and password (8+ chars), and submit.
-3. Sign in on `/login`, then verify the header displays your name and a **Logout** button.
-4. Submit a ticket in the Triage Workspace (`/`), refresh the browser (session persists), and open **Ticket History** (`/history`) to view your saved ticket.
-5. Click **Logout** and confirm revisiting `/`, `/history`, or `/evaluation` redirects back to `/login`.
+3. The app redirects to `/verify-email` showing your masked email and a 60-second resend countdown.
+4. Enter the 6-digit code from your configured sandbox SMTP inbox (or test wrong codes to see validation errors) and submit.
+5. After verification succeeds, sign in on `/login`, submit a ticket in the Triage Workspace (`/`), refresh the browser (session persists), and open **Ticket History** (`/history`) to view your saved ticket.
+6. Register a second unverified account and attempt to sign in before verifying — confirm `EMAIL_NOT_VERIFIED` blocks access and links to `/verify-email`.
 
 ---
 
@@ -205,7 +224,8 @@ npm run build
 
 ## Known Limitations
 
+- **Email OTP Scope:** Email OTP confirms access to an email inbox; it does not prove legal identity and is not multi-factor authentication (2FA).
+- **SMTP Configuration Required for Live Delivery:** Real email sending requires valid `SMTP_*` settings in `backend/.env` (for example a local Mailpit sandbox or a transactional SMTP provider). Automated backend tests mock the email provider.
 - **Synthetic Evaluation Dataset:** The included 30 tickets are synthetic and intended only for MVP demonstration and sanity checking; they are not large or diverse enough to establish production-level accuracy.
 - **Estimated Time Saved:** Time-saved calculations rely on user-editable assumptions (`manual_minutes_per_ticket` vs `assisted_minutes_per_ticket`), not empirical time-motion measurements.
-- **Day 2 Scope:** Email OTP verification, password reset, role-based access control, ticket assignment, status workflows, and help-desk integrations are reserved for later roadmap days.
-- **In-Memory Rate Limiter:** Login brute-force rate limiting uses process-local memory and is intended for single-instance local/MVP deployments.
+- **In-Memory Rate Limiter:** Login and resend IP rate limiters use process-local memory and are intended for single-instance local/MVP deployments.

@@ -32,6 +32,7 @@ def register_user(db: Session, name: str, email: str, password: str) -> User:
         name=name,
         email=normalized,
         password_hash=hash_password(password),
+        is_verified=False,
     )
     db.add(user)
     try:

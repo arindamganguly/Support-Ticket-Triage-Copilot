@@ -12,8 +12,12 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status === "unauthenticated") {
       router.replace("/login");
+    } else if (status === "authenticated" && user && !user.is_verified) {
+      router.replace(
+        `/verify-email?email=${encodeURIComponent(user.email)}&from=login`
+      );
     }
-  }, [status, router]);
+  }, [status, user, router]);
 
   if (status === "loading") {
     return (
@@ -31,7 +35,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (status !== "authenticated" || !user) {
+  if (status !== "authenticated" || !user || !user.is_verified) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-5 text-center shadow-xs">

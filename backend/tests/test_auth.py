@@ -7,7 +7,12 @@ from app.db.session import get_db
 from app.main import create_app
 from app.models.user import User
 from app.services.triage_service import TriageService
-from tests.conftest import make_test_db_override, make_test_settings, register_and_login
+from tests.conftest import (
+    attach_test_email_service,
+    make_test_db_override,
+    make_test_settings,
+    register_and_login,
+)
 
 
 def _make_shared_app():
@@ -15,14 +20,15 @@ def _make_shared_app():
     test_settings = make_test_settings()
     service = TriageService(settings=test_settings)
     db_override, session_factory = make_test_db_override()
+    email_service = attach_test_email_service(app)
     app.dependency_overrides[get_settings] = lambda: test_settings
     app.dependency_overrides[get_triage_service] = lambda: service
     app.dependency_overrides[get_db] = db_override
-    return app, test_settings, session_factory
+    return app, test_settings, session_factory, email_service
 
 
 def test_register_hashes_password_and_rejects_duplicates():
-    app, _, session_factory = _make_shared_app()
+    app, _, session_factory, email_service = _make_shared_app()
     client = TestClient(app)
     raw_password = "SecurePassword123!"
 
@@ -36,12 +42,16 @@ def test_register_hashes_password_and_rejects_duplicates():
     )
     assert res.status_code == 201
     body = res.json()
-    assert body["message"] == "Account created successfully."
+    assert body["email"] == "alex.morgan@example.com"
+    assert body["requires_verification"] is True
+    assert body["email_sent"] is True
     assert body["user"]["email"] == "alex.morgan@example.com"
     assert body["user"]["name"] == "Alex Morgan"
+    assert body["user"]["is_verified"] is False
     assert "password" not in body["user"]
     assert "password_hash" not in body["user"]
     assert raw_password not in res.text
+    assert email_service.latest_otp_for("alex.morgan@example.com") not in res.text
 
     # Verify Argon2id hash stored in DB
     with session_factory() as db:
@@ -49,6 +59,7 @@ def test_register_hashes_password_and_rejects_duplicates():
         assert db_user is not None
         assert db_user.password_hash != raw_password
         assert db_user.password_hash.startswith("$argon2id$")
+        assert db_user.is_verified is False
 
     # Duplicate email with different casing is rejected
     dup_res = client.post(
@@ -63,7 +74,7 @@ def test_register_hashes_password_and_rejects_duplicates():
 
 
 def test_register_validation_rejects_invalid_email_and_weak_password():
-    app, _, _ = _make_shared_app()
+    app, _, _, _ = _make_shared_app()
     client = TestClient(app)
 
     bad_email = client.post(
@@ -88,7 +99,7 @@ def test_register_validation_rejects_invalid_email_and_weak_password():
 
 
 def test_login_sets_httponly_cookie_and_generic_error_on_failure():
-    app, test_settings, _ = _make_shared_app()
+    app, test_settings, _, email_service = _make_shared_app()
     client = TestClient(app)
 
     client.post(
@@ -99,6 +110,11 @@ def test_login_sets_httponly_cookie_and_generic_error_on_failure():
             "password": "StrongPassword123!",
         },
     )
+    otp = email_service.latest_otp_for("alex@example.com")
+    assert client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": "alex@example.com", "otp": otp},
+    ).status_code == 200
 
     # Wrong password and unknown email must return identical generic 401 message
     wrong_pw = client.post(
@@ -121,6 +137,7 @@ def test_login_sets_httponly_cookie_and_generic_error_on_failure():
     assert ok_res.status_code == 200
     data = ok_res.json()
     assert data["user"]["email"] == "alex@example.com"
+    assert data["user"]["is_verified"] is True
     assert "access_token" not in data
     assert "token" not in data
     assert test_settings.auth_cookie_name in ok_res.cookies
@@ -129,10 +146,11 @@ def test_login_sets_httponly_cookie_and_generic_error_on_failure():
     me_res = client.get("/api/v1/auth/me")
     assert me_res.status_code == 200
     assert me_res.json()["user"]["email"] == "alex@example.com"
+    assert me_res.json()["user"]["is_verified"] is True
 
 
 def test_login_rate_limiting_blocks_repeated_failures():
-    app, test_settings, _ = _make_shared_app()
+    app, test_settings, _, email_service = _make_shared_app()
     client = TestClient(app)
 
     client.post(
@@ -142,6 +160,11 @@ def test_login_rate_limiting_blocks_repeated_failures():
             "email": "alex@example.com",
             "password": "StrongPassword123!",
         },
+    )
+    otp = email_service.latest_otp_for("alex@example.com")
+    client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": "alex@example.com", "otp": otp},
     )
 
     for _ in range(test_settings.login_rate_limit_attempts):
@@ -160,7 +183,7 @@ def test_login_rate_limiting_blocks_repeated_failures():
 
 
 def test_protected_endpoints_require_auth_and_logout_invalidates_session():
-    app, _, _ = _make_shared_app()
+    app, _, _, email_service = _make_shared_app()
     anon_client = TestClient(app)
 
     assert anon_client.get("/api/v1/health").status_code == 200
@@ -172,7 +195,7 @@ def test_protected_endpoints_require_auth_and_logout_invalidates_session():
     assert anon_client.get("/api/v1/evaluation/results").status_code == 401
     assert anon_client.post("/api/v1/evaluation/run").status_code == 401
 
-    login_data = register_and_login(anon_client)
+    login_data = register_and_login(anon_client, email_service=email_service)
     assert anon_client.get("/api/v1/auth/me").status_code == 200
 
     logout_res = anon_client.post(
@@ -185,9 +208,9 @@ def test_protected_endpoints_require_auth_and_logout_invalidates_session():
 
 
 def test_csrf_protection_blocks_cross_origin_and_missing_token_on_browser_posts():
-    app, _, _ = _make_shared_app()
+    app, _, _, email_service = _make_shared_app()
     client = TestClient(app)
-    login_data = register_and_login(client)
+    login_data = register_and_login(client, email_service=email_service)
 
     # Cross-origin browser POST must be rejected
     cross_origin = client.post(
@@ -218,18 +241,20 @@ def test_csrf_protection_blocks_cross_origin_and_missing_token_on_browser_posts(
 
 
 def test_ticket_ownership_prevents_cross_user_access():
-    app, _, _ = _make_shared_app()
+    app, _, _, email_service = _make_shared_app()
     client_a = TestClient(app)
     client_b = TestClient(app)
 
     register_and_login(
         client_a,
+        email_service=email_service,
         name="User A",
         email="usera@example.com",
         password="PasswordUserA123!",
     )
     register_and_login(
         client_b,
+        email_service=email_service,
         name="User B",
         email="userb@example.com",
         password="PasswordUserB123!",
