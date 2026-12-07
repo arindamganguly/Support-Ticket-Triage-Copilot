@@ -18,21 +18,25 @@ import { useAuth } from "./AuthProvider";
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { status, setAuthenticatedUser } = useAuth();
+  const { status, user, setAuthenticatedUser } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsVerificationEmail, setNeedsVerificationEmail] = useState<
+    string | null
+  >(null);
   const [submitting, setSubmitting] = useState(false);
 
   const justRegistered = searchParams.get("registered") === "1";
+  const justVerified = searchParams.get("verified") === "1";
 
   useEffect(() => {
-    if (status === "authenticated") {
+    if (status === "authenticated" && user?.is_verified) {
       router.replace("/");
     }
-  }, [status, router]);
+  }, [status, user, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,6 +53,7 @@ export function LoginForm() {
     }
 
     setError(null);
+    setNeedsVerificationEmail(null);
     setSubmitting(true);
 
     try {
@@ -63,6 +68,9 @@ export function LoginForm() {
       setPassword("");
       if (err instanceof ApiError) {
         setError(err.message);
+        if (err.code === "EMAIL_NOT_VERIFIED") {
+          setNeedsVerificationEmail(trimmedEmail);
+        }
       } else {
         setError("Unable to sign in right now. Please try again.");
       }
@@ -84,7 +92,7 @@ export function LoginForm() {
           </p>
         </div>
 
-        {justRegistered && !error && (
+        {(justRegistered || justVerified) && !error && (
           <div
             role="status"
             className="mt-4 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
@@ -94,8 +102,9 @@ export function LoginForm() {
               aria-hidden="true"
             />
             <span>
-              Account created successfully. Sign in with your email and
-              password.
+              {justVerified
+                ? "Email verified successfully. Sign in with your email and password."
+                : "Account created successfully. Sign in with your email and password."}
             </span>
           </div>
         )}
@@ -103,13 +112,25 @@ export function LoginForm() {
         {error && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900"
+            className="mt-4 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900"
           >
-            <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
-              aria-hidden="true"
-            />
-            <span>{error}</span>
+            <div className="flex items-start gap-2.5">
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
+                aria-hidden="true"
+              />
+              <span>{error}</span>
+            </div>
+            {needsVerificationEmail && (
+              <div className="pl-6">
+                <Link
+                  href={`/verify-email?email=${encodeURIComponent(needsVerificationEmail)}&from=login`}
+                  className="inline-flex items-center font-semibold text-blue-700 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-600 rounded"
+                >
+                  Verify your email and resend code →
+                </Link>
+              </div>
+            )}
           </div>
         )}
 

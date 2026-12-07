@@ -18,8 +18,14 @@ PLACEHOLDER_API_KEYS = {
 PLACEHOLDER_AUTH_SECRETS = {
     "",
     "replace-with-a-long-random-secret",
+    "replace-with-a-long-random-server-secret",
     "changeme",
     "secret",
+}
+
+PLACEHOLDER_SMTP_HOSTS = {
+    "",
+    "smtp.example.com",
 }
 
 
@@ -42,6 +48,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
     llm_model: str = Field(default="gemini-2.5-flash", alias="LLM_MODEL")
     frontend_origin: str = Field(default="http://localhost:3000", alias="FRONTEND_ORIGIN")
+    frontend_url: str = Field(default="http://localhost:3000", alias="FRONTEND_URL")
     llm_timeout_seconds: float = Field(default=20.0, alias="LLM_TIMEOUT_SECONDS")
     database_url: str = Field(
         default="postgresql+psycopg://postgres:postgres@localhost:5432/support_triage",
@@ -59,6 +66,27 @@ class Settings(BaseSettings):
     login_rate_limit_attempts: int = Field(default=5, alias="LOGIN_RATE_LIMIT_ATTEMPTS")
     login_rate_limit_window_seconds: int = Field(
         default=60, alias="LOGIN_RATE_LIMIT_WINDOW_SECONDS"
+    )
+
+    # SMTP email delivery
+    smtp_host: str = Field(default="", alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, alias="SMTP_PORT")
+    smtp_username: str = Field(default="", alias="SMTP_USERNAME")
+    smtp_password: str = Field(default="", alias="SMTP_PASSWORD")
+    smtp_from_email: str = Field(default="no-reply@example.com", alias="SMTP_FROM_EMAIL")
+    smtp_from_name: str = Field(
+        default="Support Ticket Triage Copilot", alias="SMTP_FROM_NAME"
+    )
+    smtp_use_tls: bool = Field(default=True, alias="SMTP_USE_TLS")
+
+    # OTP verification settings
+    otp_hash_secret: str = Field(default="", alias="OTP_HASH_SECRET")
+    otp_expiry_minutes: int = Field(default=10, alias="OTP_EXPIRY_MINUTES")
+    otp_resend_cooldown_seconds: int = Field(default=60, alias="OTP_RESEND_COOLDOWN_SECONDS")
+    otp_max_attempts: int = Field(default=5, alias="OTP_MAX_ATTEMPTS")
+    otp_max_sends_per_hour: int = Field(default=5, alias="OTP_MAX_SENDS_PER_HOUR")
+    otp_resend_ip_limit_per_hour: int = Field(
+        default=20, alias="OTP_RESEND_IP_LIMIT_PER_HOUR"
     )
 
     model_config = SettingsConfigDict(
@@ -83,6 +111,11 @@ class Settings(BaseSettings):
         return False
 
     @property
+    def has_smtp_config(self) -> bool:
+        """Return True when a non-placeholder SMTP host is configured."""
+        return self.smtp_host.strip().lower() not in PLACEHOLDER_SMTP_HOSTS
+
+    @property
     def cors_origins(self) -> list[str]:
         """Parse allowed CORS origins from FRONTEND_ORIGIN (never wildcard)."""
         origins = [
@@ -98,6 +131,15 @@ class Settings(BaseSettings):
         if secret.lower() in PLACEHOLDER_AUTH_SECRETS or len(secret) < 16:
             raise RuntimeError(
                 "AUTH_SECRET must be configured with a strong secret (at least 16 characters)."
+            )
+        return secret
+
+    def get_otp_hash_secret(self) -> str:
+        """Return a validated OTP HMAC secret separate from the JWT signing secret."""
+        secret = self.otp_hash_secret.strip()
+        if secret.lower() in PLACEHOLDER_AUTH_SECRETS or len(secret) < 16:
+            raise RuntimeError(
+                "OTP_HASH_SECRET must be configured with a strong secret (at least 16 characters)."
             )
         return secret
 

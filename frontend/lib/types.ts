@@ -12,6 +12,7 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  is_verified: boolean;
 }
 
 export interface RegisterRequest {
@@ -22,7 +23,28 @@ export interface RegisterRequest {
 
 export interface RegisterResponse {
   message: string;
+  email: string;
+  requires_verification: boolean;
+  email_sent: boolean;
   user: AuthUser;
+}
+
+export interface VerifyEmailRequest {
+  email: string;
+  otp: string;
+}
+
+export interface VerifyEmailResponse {
+  message: string;
+  verified: boolean;
+}
+
+export interface ResendOTPRequest {
+  email: string;
+}
+
+export interface ResendOTPResponse {
+  message: string;
 }
 
 export interface LoginRequest {

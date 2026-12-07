@@ -166,7 +166,7 @@ def verify_csrf(request: Request, settings: Settings) -> None:
 
 
 class LoginRateLimiter:
-    """Simple sliding-window in-memory rate limiter for failed login attempts."""
+    """Simple sliding-window in-memory rate limiter for auth endpoints."""
 
     def __init__(self) -> None:
         self._failures: dict[str, deque[float]] = defaultdict(deque)
@@ -178,13 +178,19 @@ class LoginRateLimiter:
             bucket.popleft()
         return bucket
 
-    def check_allowed(self, key: str, max_attempts: int, window_seconds: int) -> None:
+    def check_allowed(
+        self,
+        key: str,
+        max_attempts: int,
+        window_seconds: int,
+        detail: str = "Too many login attempts. Please wait a minute and try again.",
+    ) -> None:
         now = time.monotonic()
         bucket = self._prune(key, window_seconds, now)
         if len(bucket) >= max_attempts:
             raise HTTPException(
                 status_code=429,
-                detail="Too many login attempts. Please wait a minute and try again.",
+                detail=detail,
                 headers={"Retry-After": str(window_seconds)},
             )
 
@@ -201,6 +207,7 @@ class LoginRateLimiter:
 
 
 login_rate_limiter = LoginRateLimiter()
+resend_ip_rate_limiter = LoginRateLimiter()
 
 
 def get_client_ip(request: Request) -> str:
@@ -231,5 +238,14 @@ def get_current_user(
     user = db.get(User, user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required.")
+
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "EMAIL_NOT_VERIFIED",
+                "message": "Verify your email address before accessing this resource.",
+            },
+        )
 
     return user

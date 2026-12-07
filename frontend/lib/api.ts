@@ -7,10 +7,14 @@ import {
   LogoutResponse,
   RegisterRequest,
   RegisterResponse,
+  ResendOTPRequest,
+  ResendOTPResponse,
   SampleTicketsResponse,
   TicketDetailResponse,
   TicketHistoryListResponse,
   TriageResponse,
+  VerifyEmailRequest,
+  VerifyEmailResponse,
 } from "./types";
 
 const API_BASE_URL = (
@@ -43,11 +47,13 @@ function getCsrfToken(): string | null {
 
 export class ApiError extends Error {
   status: number;
+  code?: string;
 
-  constructor(message: string, status = 0) {
+  constructor(message: string, status = 0, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -101,14 +107,25 @@ async function requestJson<T>(
       unauthorizedHandler();
     }
 
-    const detail =
-      data &&
-      typeof data === "object" &&
-      "detail" in data &&
-      typeof (data as { detail?: unknown }).detail === "string"
-        ? (data as { detail: string }).detail
-        : `Request failed with status ${response.status}.`;
-    throw new ApiError(detail, response.status);
+    let detailMessage = `Request failed with status ${response.status}.`;
+    let errorCode: string | undefined;
+
+    if (data && typeof data === "object" && "detail" in data) {
+      const rawDetail = (data as { detail?: unknown }).detail;
+      if (typeof rawDetail === "string") {
+        detailMessage = rawDetail;
+      } else if (rawDetail && typeof rawDetail === "object") {
+        const obj = rawDetail as { code?: unknown; message?: unknown };
+        if (typeof obj.code === "string") {
+          errorCode = obj.code;
+        }
+        if (typeof obj.message === "string") {
+          detailMessage = obj.message;
+        }
+      }
+    }
+
+    throw new ApiError(detailMessage, response.status, errorCode);
   }
 
   return data as T;
@@ -130,6 +147,32 @@ export async function registerUser(
 ): Promise<RegisterResponse> {
   return requestJson<RegisterResponse>(
     "/api/v1/auth/register",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    { skipUnauthorizedHandler: true }
+  );
+}
+
+export async function verifyEmailOtp(
+  payload: VerifyEmailRequest
+): Promise<VerifyEmailResponse> {
+  return requestJson<VerifyEmailResponse>(
+    "/api/v1/auth/verify-email",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    { skipUnauthorizedHandler: true }
+  );
+}
+
+export async function resendVerificationOtp(
+  payload: ResendOTPRequest
+): Promise<ResendOTPResponse> {
+  return requestJson<ResendOTPResponse>(
+    "/api/v1/auth/resend-verification-otp",
     {
       method: "POST",
       body: JSON.stringify(payload),

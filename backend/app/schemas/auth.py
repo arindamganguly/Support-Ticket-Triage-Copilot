@@ -1,4 +1,7 @@
+import re
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+_OTP_PATTERN = re.compile(r"^\d{6}$")
 
 
 class RegisterRequest(BaseModel):
@@ -41,19 +44,67 @@ class LoginRequest(BaseModel):
         return str(value).strip().lower()
 
 
+class VerifyEmailRequest(BaseModel):
+    """Payload for verifying an account email using a 6-digit OTP."""
+
+    email: EmailStr = Field(..., max_length=255)
+    otp: str = Field(..., min_length=6, max_length=12)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @field_validator("otp")
+    @classmethod
+    def validate_otp(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not _OTP_PATTERN.fullmatch(cleaned):
+            raise ValueError("Verification code must be exactly 6 digits.")
+        return cleaned
+
+
+class ResendOTPRequest(BaseModel):
+    """Payload for requesting a new email verification OTP."""
+
+    email: EmailStr = Field(..., max_length=255)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+
 class UserPublic(BaseModel):
     """Safe public representation of a user account (never includes password hash)."""
 
     id: str
     name: str
     email: str
+    is_verified: bool
 
 
 class RegisterResponse(BaseModel):
     """Response returned after successful registration."""
 
     message: str
+    email: str
+    requires_verification: bool = True
+    email_sent: bool = True
     user: UserPublic
+
+
+class VerifyEmailResponse(BaseModel):
+    """Response returned after verifying an email address."""
+
+    message: str
+    verified: bool
+
+
+class ResendOTPResponse(BaseModel):
+    """Generic response returned when requesting a verification code resend."""
+
+    message: str
 
 
 class LoginResponse(BaseModel):
