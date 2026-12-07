@@ -5,6 +5,8 @@ import html
 import smtplib
 import ssl
 
+import certifi
+
 from app.core.config import Settings
 
 
@@ -124,9 +126,9 @@ class SMTPEmailService(EmailService):
         password = self._settings.smtp_password
 
         try:
+            tls_context = ssl.create_default_context(cafile=certifi.where())
             if self._settings.smtp_use_tls and port == 465:
-                context = ssl.create_default_context()
-                with smtplib.SMTP_SSL(host, port, timeout=10, context=context) as server:
+                with smtplib.SMTP_SSL(host, port, timeout=10, context=tls_context) as server:
                     if username and password:
                         server.login(username, password)
                     server.send_message(message)
@@ -134,8 +136,7 @@ class SMTPEmailService(EmailService):
                 with smtplib.SMTP(host, port, timeout=10) as server:
                     server.ehlo()
                     if self._settings.smtp_use_tls:
-                        context = ssl.create_default_context()
-                        server.starttls(context=context)
+                        server.starttls(context=tls_context)
                         server.ehlo()
                     if username and password:
                         server.login(username, password)
