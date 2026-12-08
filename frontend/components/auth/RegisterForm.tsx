@@ -13,7 +13,7 @@ const MAX_PASSWORD_LENGTH = 128;
 
 export function RegisterForm() {
   const router = useRouter();
-  const { status } = useAuth();
+  const { status, user } = useAuth();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -25,10 +25,10 @@ export function RegisterForm() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (status === "authenticated") {
-      router.replace("/");
+    if (status === "authenticated" && user?.is_verified) {
+      router.replace(user.role === "admin" ? "/admin" : "/");
     }
-  }, [status, router]);
+  }, [status, user, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

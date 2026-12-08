@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import hash_password, verify_dummy_password, verify_password
 from app.models.user import User
+from app.schemas.auth import UserRole
 
 
 class EmailAlreadyExistsError(Exception):
@@ -32,6 +33,8 @@ def register_user(db: Session, name: str, email: str, password: str) -> User:
         name=name,
         email=normalized,
         password_hash=hash_password(password),
+        role=UserRole.AGENT.value,
+        is_active=True,
         is_verified=False,
     )
     db.add(user)

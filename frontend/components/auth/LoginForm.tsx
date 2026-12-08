@@ -34,7 +34,7 @@ export function LoginForm() {
 
   useEffect(() => {
     if (status === "authenticated" && user?.is_verified) {
-      router.replace("/");
+      router.replace(user.role === "admin" ? "/admin" : "/");
     }
   }, [status, user, router]);
 
@@ -62,7 +62,7 @@ export function LoginForm() {
         password,
       });
       setAuthenticatedUser(response.user);
-      router.replace("/");
+      router.replace(response.user.role === "admin" ? "/admin" : "/");
     } catch (err) {
       // Preserve the email on failed login, but never preserve the password.
       setPassword("");

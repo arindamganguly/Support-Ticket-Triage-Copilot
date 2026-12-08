@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from fastapi.testclient import TestClient
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -153,6 +153,59 @@ def register_and_login(
         json={"email": email, "otp": otp},
     )
     assert verify_res.status_code == 200, verify_res.text
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": password},
+    )
+    assert login_res.status_code == 200, login_res.text
+    return login_res.json()
+
+
+def promote_user_to_admin(session_factory: sessionmaker[Session], email: str) -> User:
+    """Promote an existing user to admin directly in the test database."""
+    with session_factory() as db:
+        user = db.scalar(select(User).where(User.email == email.strip().lower()))
+        assert user is not None, f"User {email} not found in test DB"
+        user.role = "admin"
+        user.is_active = True
+        user.is_verified = True
+        db.commit()
+        db.refresh(user)
+        return user
+
+
+def create_admin_and_login(
+    client: TestClient,
+    session_factory: sessionmaker[Session],
+    email_service: CaptureEmailService | None = None,
+    name: str = "Primary Admin",
+    email: str = "admin@example.com",
+    password: str = "AdminStrongPass123!",
+) -> dict:
+    """Register, verify, promote to admin in DB, and sign in via /login."""
+    captured = email_service
+    if captured is None:
+        override = client.app.dependency_overrides.get(get_email_service)  # type: ignore[union-attr]
+        if override is None:
+            captured = attach_test_email_service(client.app)
+        else:
+            captured = override()
+
+    reg_res = client.post(
+        "/api/v1/auth/register",
+        json={"name": name, "email": email, "password": password},
+    )
+    assert reg_res.status_code == 201, reg_res.text
+
+    otp = captured.latest_otp_for(email)
+    verify_res = client.post(
+        "/api/v1/auth/verify-email",
+        json={"email": email, "otp": otp},
+    )
+    assert verify_res.status_code == 200, verify_res.text
+
+    promote_user_to_admin(session_factory, email=email)
 
     login_res = client.post(
         "/api/v1/auth/login",

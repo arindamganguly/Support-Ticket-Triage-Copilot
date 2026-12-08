@@ -5,12 +5,23 @@ import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 
-export function ProtectedRoute({ children }: { children: React.ReactNode }) {
+export function ProtectedRoute({
+  children,
+  allowedRoles,
+}: {
+  children: React.ReactNode;
+  allowedRoles?: Array<"admin" | "agent">;
+}) {
   const router = useRouter();
   const { status, user } = useAuth();
 
+  const isRoleAllowed =
+    !allowedRoles || (user ? allowedRoles.includes(user.role) : false);
+
   useEffect(() => {
     if (status === "unauthenticated") {
+      router.replace("/login");
+    } else if (status === "authenticated" && user && !user.is_active) {
       router.replace("/login");
     } else if (status === "authenticated" && user && !user.is_verified) {
       router.replace(
@@ -35,7 +46,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (status !== "authenticated" || !user || !user.is_verified) {
+  if (status !== "authenticated" || !user || !user.is_active || !user.is_verified) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-5 text-center shadow-xs">
@@ -46,6 +57,34 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
           <p className="mt-2 text-sm text-slate-600">
             Redirecting to sign in…
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isRoleAllowed) {
+    return (
+      <div className="flex min-h-[50vh] items-center justify-center px-4">
+        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-xs">
+          <p className="text-xs font-semibold uppercase tracking-wide text-red-600">
+            403 • Access Denied
+          </p>
+          <h2 className="mt-2 text-lg font-semibold text-slate-900">
+            Administrator permission required
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Your account has the <span className="font-medium">{user.role}</span>{" "}
+            role and cannot access this page.
+          </p>
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={() => router.replace(user.role === "admin" ? "/admin" : "/")}
+              className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            >
+              Return to Triage Workspace
+            </button>
+          </div>
         </div>
       </div>
     );

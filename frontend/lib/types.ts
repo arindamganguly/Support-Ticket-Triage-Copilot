@@ -8,10 +8,14 @@ export type TicketTopic =
 
 export type TicketUrgency = "low" | "medium" | "high" | "critical";
 
+export type UserRole = "admin" | "agent";
+
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  role: UserRole;
+  is_active: boolean;
   is_verified: boolean;
 }
 
@@ -202,3 +206,60 @@ export const URGENCY_LABELS: Record<TicketUrgency, string> = {
   high: "High",
   critical: "Critical",
 };
+
+export interface AdminOverviewResponse {
+  total_users: number;
+  admin_count: number;
+  agent_count: number;
+  active_users: number;
+  disabled_users: number;
+  total_tickets: number;
+}
+
+export interface AdminUserItem {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  is_verified: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminUsersListResponse {
+  items: AdminUserItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface AdminUserActionResponse {
+  message: string;
+  user: AdminUserItem;
+}
+
+export interface AdminTicketItem {
+  ticket_id: string;
+  ticket_preview: string;
+  topic: TicketTopic;
+  urgency: TicketUrgency;
+  priority_score: number;
+  confidence: number;
+  human_review_required: boolean;
+  provider: string;
+  used_fallback: boolean;
+  created_at: string;
+  owner_id: string | null;
+  owner_name: string | null;
+  owner_email: string | null;
+}
+
+export interface AdminTicketsListResponse {
+  items: AdminTicketItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
