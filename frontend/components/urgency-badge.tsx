@@ -1,4 +1,11 @@
 import {
+  AlertOctagon,
+  AlertTriangle,
+  Clock,
+  LucideIcon,
+  Minus,
+} from "lucide-react";
+import {
   TOPIC_LABELS,
   TicketTopic,
   TicketUrgency,
@@ -7,23 +14,23 @@ import {
 
 const URGENCY_STYLES: Record<
   TicketUrgency,
-  { badge: string; dot: string }
+  { badge: string; icon: LucideIcon }
 > = {
   critical: {
-    badge: "border-rose-200 bg-rose-50 text-rose-800",
-    dot: "bg-rose-600",
+    badge: "border-[#FECDCA] bg-[#FEF3F2] text-[#B42318]",
+    icon: AlertOctagon,
   },
   high: {
-    badge: "border-amber-200 bg-amber-50 text-amber-800",
-    dot: "bg-amber-600",
+    badge: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
+    icon: AlertTriangle,
   },
   medium: {
-    badge: "border-sky-200 bg-sky-50 text-sky-800",
-    dot: "bg-sky-600",
+    badge: "border-[#C5D7E5] bg-[#EEF4F8] text-[#1F4661]",
+    icon: Clock,
   },
   low: {
-    badge: "border-slate-200 bg-slate-100 text-slate-700",
-    dot: "bg-slate-500",
+    badge: "border-[#E4E7EC] bg-[#F2F4F7] text-[#475467]",
+    icon: Minus,
   },
 };
 
@@ -35,18 +42,16 @@ export function UrgencyBadge({
   size?: "sm" | "md";
 }) {
   const styles = URGENCY_STYLES[urgency];
+  const Icon = styles.icon;
   const sizeClass =
     size === "sm" ? "px-2 py-0.5 text-xs" : "px-2.5 py-1 text-xs";
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-medium ${styles.badge} ${sizeClass}`}
+      className={`inline-flex items-center gap-1.5 rounded border font-medium ${styles.badge} ${sizeClass}`}
     >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${styles.dot}`}
-        aria-hidden="true"
-      />
-      {URGENCY_LABELS[urgency]}
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{URGENCY_LABELS[urgency]}</span>
     </span>
   );
 }
@@ -63,7 +68,7 @@ export function TopicBadge({
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 font-medium text-indigo-800 ${sizeClass}`}
+      className={`inline-flex items-center rounded border border-[#C5D7E5] bg-[#EEF4F8] font-medium text-[#1F4661] ${sizeClass}`}
     >
       {TOPIC_LABELS[topic]}
     </span>

@@ -36,19 +36,19 @@ export function ReplyEditor({ initialDraft }: ReplyEditorProps) {
   return (
     <section
       aria-labelledby="reply-editor-heading"
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+      className="rounded-lg border border-[#E4E7EC] bg-white p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2
             id="reply-editor-heading"
-            className="text-base font-semibold text-slate-900"
+            className="text-base font-semibold text-[#17212B]"
           >
-            Draft Reply
+            Suggested Reply (AI-Generated Draft)
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Review and edit before sending. This MVP does not send replies
-            automatically.
+          <p className="mt-0.5 text-xs text-[#667085]">
+            Human review required. Edit before copying into your support
+            channel; replies are never sent automatically.
           </p>
         </div>
 
@@ -57,7 +57,7 @@ export function ReplyEditor({ initialDraft }: ReplyEditorProps) {
             <button
               type="button"
               onClick={() => setDraft(initialDraft)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="inline-flex items-center gap-1 rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-2.5 py-1.5 text-xs font-medium text-[#667085] hover:bg-[#F2F4F7] hover:text-[#17212B] focus:outline-none focus:ring-2 focus:ring-[#285779]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset draft</span>
@@ -67,16 +67,16 @@ export function ReplyEditor({ initialDraft }: ReplyEditorProps) {
             type="button"
             onClick={handleCopy}
             disabled={!draft.trim()}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-1 disabled:opacity-50 ${
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-1 disabled:opacity-50 ${
               copied
-                ? "border border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                ? "border border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]"
+                : "border border-[#E4E7EC] bg-white text-[#17212B] hover:bg-[#F2F4F7]"
             }`}
           >
             {copied ? (
               <>
-                <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                <span>Copied</span>
+                <Check className="h-3.5 w-3.5 text-[#067647]" aria-hidden="true" />
+                <span>Copied to clipboard</span>
               </>
             ) : (
               <>
@@ -89,20 +89,23 @@ export function ReplyEditor({ initialDraft }: ReplyEditorProps) {
       </div>
 
       <div className="mt-3">
-        <label htmlFor="draft-reply-textarea" className="sr-only">
-          Editable draft reply
+        <label
+          htmlFor="draft-reply-textarea"
+          className="mb-1.5 block text-xs font-medium text-[#17212B]"
+        >
+          Editable reply draft
         </label>
         <textarea
           id="draft-reply-textarea"
           rows={8}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          className="block w-full resize-y rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+          className="block w-full resize-y rounded-md border border-[#E4E7EC] bg-white px-3.5 py-2.5 text-sm leading-relaxed text-[#17212B] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
         />
       </div>
 
       {copyError && (
-        <p role="alert" className="mt-2 text-xs font-medium text-rose-600">
+        <p role="alert" className="mt-2 text-xs font-medium text-[#B42318]">
           {copyError}
         </p>
       )}

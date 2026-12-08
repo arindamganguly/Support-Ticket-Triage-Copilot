@@ -1,190 +1,251 @@
 "use client";
 
-import { useState } from "react";
-import { AlertCircle, ArrowRight, Inbox } from "lucide-react";
-import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
-import { ReplyEditor } from "@/components/reply-editor";
-import { SampleTicketPicker } from "@/components/sample-ticket-picker";
-import { TicketInput } from "@/components/ticket-input";
-import { TriageResultCard } from "@/components/triage-result-card";
-import { ApiError, triageTicket } from "@/lib/api";
-import { SampleTicket, TriageResponse } from "@/lib/types";
+import Link from "next/link";
+import {
+  ArrowRight,
+  CheckSquare,
+  FileText,
+  History,
+  Lock,
+  Shield,
+  SlidersHorizontal,
+} from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
 
-const PRIMARY_DEMO_TICKET =
-  "I was charged twice for my subscription this morning. I have attached the two transaction IDs. Please refund the duplicate payment.";
+const WORKFLOW_STEPS = [
+  {
+    step: "Step 1",
+    title: "Submit incoming ticket",
+    description:
+      "Paste customer message text or select from the built-in 30 synthetic sample tickets to populate the workspace.",
+  },
+  {
+    step: "Step 2",
+    title: "Review structured triage",
+    description:
+      "Inspect the predicted topic, urgency level, priority score from 1 to 4, confidence estimate, and human review alert.",
+  },
+  {
+    step: "Step 3",
+    title: "Edit and copy draft reply",
+    description:
+      "Refine the suggested response inside the reply editor before sending it manually through your customer channel.",
+  },
+];
 
-export default function TriageWorkspacePage() {
-  return (
-    <ProtectedRoute>
-      <TriageWorkspaceContent />
-    </ProtectedRoute>
-  );
-}
+const IMPLEMENTED_CAPABILITIES = [
+  {
+    icon: SlidersHorizontal,
+    title: "Structured ticket classification",
+    description:
+      "Categorizes messages across six support topics and four urgency levels, with deterministic fallback when no external LLM key is configured.",
+  },
+  {
+    icon: History,
+    title: "Saved ticket history",
+    description:
+      "Stores every analyzed ticket in PostgreSQL scoped by account so agents can reopen prior analyses without running the model again.",
+  },
+  {
+    icon: Lock,
+    title: "Verified session access",
+    description:
+      "Requires email one-time verification prior to sign-in, hashes passwords with Argon2id, and secures sessions using HttpOnly cookies and CSRF tokens.",
+  },
+  {
+    icon: Shield,
+    title: "Admin and Agent roles",
+    description:
+      "Separates support agent triage workspaces from administrator account status controls, role assignments, and organization ticket oversight.",
+  },
+];
 
-function TriageWorkspaceContent() {
-  const [ticketText, setTicketText] = useState("");
-  const [selectedSampleId, setSelectedSampleId] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<string | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [result, setResult] = useState<TriageResponse | null>(null);
-  const [samplesOpen, setSamplesOpen] = useState(false);
-
-  function handleTicketChange(nextValue: string) {
-    setTicketText(nextValue);
-    if (validationError && nextValue.trim().length > 0) {
-      setValidationError(null);
-    }
-  }
-
-  function handleNewTicket() {
-    setTicketText("");
-    setSelectedSampleId(null);
-    setValidationError(null);
-    setApiError(null);
-    setResult(null);
-  }
-
-  function handleSelectSample(ticket: SampleTicket) {
-    setTicketText(ticket.ticket_text);
-    setSelectedSampleId(ticket.id);
-    setValidationError(null);
-    setApiError(null);
-    setResult(null);
-  }
-
-  function handleLoadPrimaryDemo() {
-    setTicketText(PRIMARY_DEMO_TICKET);
-    setSelectedSampleId("TKT-001");
-    setValidationError(null);
-    setApiError(null);
-    setResult(null);
-  }
-
-  async function handleAnalyze() {
-    if (isSubmitting) return;
-
-    const trimmed = ticketText.trim();
-    if (!trimmed) {
-      setValidationError("Please paste or enter a support ticket before analyzing.");
-      return;
-    }
-
-    if (trimmed.length > 10000) {
-      setValidationError("Ticket text must be 10,000 characters or fewer.");
-      return;
-    }
-
-    setValidationError(null);
-    setApiError(null);
-    setIsSubmitting(true);
-
-    try {
-      const response = await triageTicket(trimmed);
-      setResult(response);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setApiError(err.message);
-      } else {
-        setApiError("An unexpected error occurred while analyzing the ticket.");
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+export default function LandingPage() {
+  const { status, user } = useAuth();
+  const isSignedIn =
+    status === "authenticated" && user !== null && user.is_verified && user.is_active;
+  const workspaceHref = user?.role === "admin" ? "/admin" : "/dashboard";
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-4 lg:col-span-5">
-          <TicketInput
-            value={ticketText}
-            onChange={handleTicketChange}
-            onSubmit={handleAnalyze}
-            onNewTicket={handleNewTicket}
-            onOpenSamples={() => setSamplesOpen(true)}
-            onLoadPrimaryDemo={handleLoadPrimaryDemo}
-            selectedSampleId={selectedSampleId}
-            validationError={validationError}
-            isSubmitting={isSubmitting}
-          />
+    <div className="space-y-12 py-2">
+      <section className="rounded-lg border border-[#E4E7EC] bg-white p-6 sm:p-10">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
+          <div className="space-y-5 lg:col-span-7">
+            <p className="inline-flex items-center rounded border border-[#C5D7E5] bg-[#EEF4F8] px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-[#1F4661]">
+              Support Ticket Operations
+            </p>
+            <h1 className="text-3xl font-semibold tracking-tight text-[#17212B] sm:text-4xl">
+              Support tickets, organised from the first review.
+            </h1>
+            <p className="max-w-2xl text-base leading-relaxed text-[#667085]">
+              Classify incoming support tickets, identify urgency, and prepare
+              response drafts in one workspace. Support agents review the
+              suggested response before sending it.
+            </p>
 
-          {apiError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
-            >
-              <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-semibold">Analysis failed</p>
-                <p className="mt-0.5 text-xs text-rose-800">{apiError}</p>
-              </div>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {isSignedIn ? (
+                <Link
+                  href={workspaceHref}
+                  className="inline-flex items-center gap-2 rounded-md bg-[#285779] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-2"
+                >
+                  <span>
+                    {user?.role === "admin"
+                      ? "Open Admin Dashboard"
+                      : "Open Agent Workspace"}
+                  </span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center gap-2 rounded-md bg-[#285779] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-2"
+                  >
+                    <span>Sign in</span>
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/register"
+                    className="inline-flex items-center rounded-md border border-[#E4E7EC] bg-white px-5 py-2.5 text-sm font-semibold text-[#17212B] hover:bg-[#F2F4F7] focus:outline-none focus:ring-2 focus:ring-[#285779]"
+                  >
+                    Create account
+                  </Link>
+                </>
+              )}
+              <Link
+                href="#workflow"
+                className="inline-flex items-center rounded-md px-3 py-2 text-sm font-medium text-[#285779] hover:bg-[#EEF4F8] focus:outline-none focus:ring-2 focus:ring-[#285779]"
+              >
+                See how it works
+              </Link>
             </div>
-          )}
-        </div>
+          </div>
 
-        <div className="space-y-6 lg:col-span-7">
-          {isSubmitting ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 shadow-xs">
-              <div className="animate-pulse space-y-4">
-                <div className="h-5 w-40 rounded bg-slate-200" />
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="h-16 rounded-lg bg-slate-100" />
-                  <div className="h-16 rounded-lg bg-slate-100" />
-                  <div className="h-16 rounded-lg bg-slate-100" />
+          <aside
+            aria-label="Workspace structure summary"
+            className="rounded-lg border border-[#E4E7EC] bg-[#F7F8FA] p-5 lg:col-span-5"
+          >
+            <div className="flex items-center justify-between border-b border-[#E4E7EC] pb-3">
+              <span className="text-xs font-semibold uppercase tracking-wide text-[#667085]">
+                Assistive Triage Flow
+              </span>
+              <span className="rounded border border-[#C5D7E5] bg-[#EEF4F8] px-2 py-0.5 text-[11px] font-medium text-[#1F4661]">
+                Human review required
+              </span>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="rounded-md border border-[#E4E7EC] bg-white p-3.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#17212B]">
+                  <FileText
+                    className="h-3.5 w-3.5 text-[#285779]"
+                    aria-hidden="true"
+                  />
+                  <span>1. Incoming message intake</span>
                 </div>
-                <div className="h-24 rounded-lg bg-slate-100" />
-                <div className="h-40 rounded-lg bg-slate-100" />
+                <p className="mt-1 text-xs text-[#667085]">
+                  Supports up to 10,000 characters per ticket with sample lookup.
+                </p>
+              </div>
+
+              <div className="rounded-md border border-[#E4E7EC] bg-white p-3.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#17212B]">
+                  <CheckSquare
+                    className="h-3.5 w-3.5 text-[#285779]"
+                    aria-hidden="true"
+                  />
+                  <span>2. Triage fields and summary</span>
+                </div>
+                <p className="mt-1 text-xs text-[#667085]">
+                  Outputs category, urgency, priority score, confidence, and
+                  escalation flags.
+                </p>
+              </div>
+
+              <div className="rounded-md border border-[#E4E7EC] bg-white p-3.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#17212B]">
+                  <Shield
+                    className="h-3.5 w-3.5 text-[#285779]"
+                    aria-hidden="true"
+                  />
+                  <span>3. Agent-controlled response</span>
+                </div>
+                <p className="mt-1 text-xs text-[#667085]">
+                  Drafts stay editable inside the workspace and are never sent
+                  without agent action.
+                </p>
               </div>
             </div>
-          ) : result ? (
-            <>
-              <TriageResultCard result={result} />
-              <ReplyEditor initialDraft={result.draft_reply} />
-            </>
-          ) : (
-            <section className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-                <Inbox className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <h2 className="mt-4 text-base font-semibold text-slate-900">
-                Ready to triage a support ticket
-              </h2>
-              <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-                Paste a customer message on the left or choose from the sample
-                ticket library, then click <strong>Analyze Ticket</strong> to
-                generate a structured classification and editable draft reply.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleLoadPrimaryDemo}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                >
-                  <span>Load duplicate-charge demo</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSamplesOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                >
-                  <span>Browse all 30 samples</span>
-                </button>
-              </div>
-            </section>
-          )}
+          </aside>
         </div>
-      </div>
+      </section>
 
-      <SampleTicketPicker
-        isOpen={samplesOpen}
-        onClose={() => setSamplesOpen(false)}
-        onSelect={handleSelectSample}
-      />
+      <section id="workflow" className="space-y-4">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#17212B]">
+            Workflow built for first-pass triage
+          </h2>
+          <p className="mt-1 text-sm text-[#667085]">
+            A consistent three-step sequence from ticket intake to reviewed
+            draft reply.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {WORKFLOW_STEPS.map((item) => (
+            <div
+              key={item.step}
+              className="rounded-lg border border-[#E4E7EC] bg-white p-5"
+            >
+              <span className="inline-block rounded border border-[#E4E7EC] bg-[#F7F8FA] px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-[#285779]">
+                {item.step}
+              </span>
+              <h3 className="mt-3 text-base font-semibold text-[#17212B]">
+                {item.title}
+              </h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#667085]">
+                {item.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="capabilities" className="space-y-4">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight text-[#17212B]">
+            Implemented system capabilities
+          </h2>
+          <p className="mt-1 text-sm text-[#667085]">
+            Core controls active across the frontend, API, and PostgreSQL store.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {IMPLEMENTED_CAPABILITIES.map((feature) => {
+            const Icon = feature.icon;
+            return (
+              <div
+                key={feature.title}
+                className="flex items-start gap-3.5 rounded-lg border border-[#E4E7EC] bg-white p-5"
+              >
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[#C5D7E5] bg-[#EEF4F8] text-[#285779]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-semibold text-[#17212B]">
+                    {feature.title}
+                  </h3>
+                  <p className="mt-1 text-sm leading-relaxed text-[#667085]">
+                    {feature.description}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </div>
   );
 }

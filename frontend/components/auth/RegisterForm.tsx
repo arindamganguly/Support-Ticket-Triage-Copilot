@@ -26,7 +26,7 @@ export function RegisterForm() {
 
   useEffect(() => {
     if (status === "authenticated" && user?.is_verified) {
-      router.replace(user.role === "admin" ? "/admin" : "/");
+      router.replace(user.role === "admin" ? "/admin" : "/dashboard");
     }
   }, [status, user, router]);
 
@@ -98,24 +98,23 @@ export function RegisterForm() {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <div className="rounded-lg border border-[#E4E7EC] bg-white p-6 sm:p-8">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl font-semibold tracking-tight text-[#17212B]">
             Create your agent account
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Register to analyze customer tickets and maintain your private
-            ticket history.
+          <p className="mt-1 text-sm text-[#667085]">
+            Register to verify your email and start triaging support tickets.
           </p>
         </div>
 
         {error && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900"
+            className="mt-4 flex items-start gap-2.5 rounded-md border border-[#FECDCA] bg-[#FEF3F2] p-3 text-xs text-[#B42318]"
           >
             <AlertCircle
-              className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]"
               aria-hidden="true"
             />
             <span>{error}</span>
@@ -126,7 +125,7 @@ export function RegisterForm() {
           <div>
             <label
               htmlFor="register-name"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#17212B]"
             >
               Full name
             </label>
@@ -140,14 +139,14 @@ export function RegisterForm() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Alex Morgan"
-              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="mt-1.5 block w-full rounded-md border border-[#E4E7EC] bg-white px-3.5 py-2 text-sm text-[#17212B] placeholder:text-[#667085] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
             />
           </div>
 
           <div>
             <label
               htmlFor="register-email"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#17212B]"
             >
               Email address
             </label>
@@ -160,15 +159,15 @@ export function RegisterForm() {
               maxLength={255}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@example.com"
-              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              placeholder="agent@company.com"
+              className="mt-1.5 block w-full rounded-md border border-[#E4E7EC] bg-white px-3.5 py-2 text-sm text-[#17212B] placeholder:text-[#667085] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
             />
           </div>
 
           <div>
             <label
               htmlFor="register-password"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#17212B]"
             >
               Password
             </label>
@@ -184,13 +183,13 @@ export function RegisterForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 8 characters"
-                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                className="block w-full rounded-md border border-[#E4E7EC] bg-white py-2 pl-3.5 pr-10 text-sm text-[#17212B] placeholder:text-[#667085] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#667085] hover:text-[#17212B] focus:outline-none focus:ring-2 focus:ring-[#285779]"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -199,7 +198,7 @@ export function RegisterForm() {
                 )}
               </button>
             </div>
-            <p className="mt-1 text-[11px] text-slate-500">
+            <p className="mt-1 text-[11px] text-[#667085]">
               Minimum 8 characters (maximum 128).
             </p>
           </div>
@@ -207,7 +206,7 @@ export function RegisterForm() {
           <div>
             <label
               htmlFor="register-confirm-password"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#17212B]"
             >
               Confirm password
             </label>
@@ -221,7 +220,7 @@ export function RegisterForm() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter your password"
-                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                className="block w-full rounded-md border border-[#E4E7EC] bg-white py-2 pl-3.5 pr-10 text-sm text-[#17212B] placeholder:text-[#667085] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
               />
               <button
                 type="button"
@@ -231,7 +230,7 @@ export function RegisterForm() {
                     ? "Hide confirm password"
                     : "Show confirm password"
                 }
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#667085] hover:text-[#17212B] focus:outline-none focus:ring-2 focus:ring-[#285779]"
               >
                 {showConfirmPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -245,12 +244,12 @@ export function RegisterForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#285779] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Creating account…</span>
+                <span>Creating account...</span>
               </>
             ) : (
               <>
@@ -261,11 +260,11 @@ export function RegisterForm() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-600">
+        <p className="mt-5 text-center text-xs text-[#667085]">
           Already have an account?{" "}
           <Link
             href="/login"
-            className="font-semibold text-blue-600 hover:text-blue-700 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-600 rounded"
+            className="rounded font-semibold text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
           >
             Sign in
           </Link>

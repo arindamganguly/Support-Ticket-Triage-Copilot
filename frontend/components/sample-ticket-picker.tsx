@@ -151,10 +151,10 @@ export function SampleTicketPicker({
                   key={filter.value}
                   type="button"
                   onClick={() => setTopicFilter(filter.value)}
-                  className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-blue-600 ${
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-[#285779] ${
                     active
-                      ? "bg-slate-900 text-white"
-                      : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                      ? "bg-[#285779] text-white"
+                      : "border border-[#E4E7EC] bg-white text-[#667085] hover:bg-[#F2F4F7] hover:text-[#17212B]"
                   }`}
                 >
                   {filter.label}
@@ -202,9 +202,9 @@ export function SampleTicketPicker({
                           size="sm"
                         />
                         {ticket.expected_human_review && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-                            <ShieldAlert className="h-3 w-3" />
-                            Review
+                          <span className="inline-flex items-center gap-1 rounded border border-[#FEDF89] bg-[#FFFAEB] px-2 py-0.5 text-[11px] font-medium text-[#B54708]">
+                            <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                            <span>Review</span>
                           </span>
                         )}
                       </div>
