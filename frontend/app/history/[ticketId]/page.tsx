@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -11,6 +11,7 @@ import {
   SearchX,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { ReplyEditor } from "@/components/reply-editor";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { ApiError, fetchTicketById } from "@/lib/api";
@@ -19,13 +20,18 @@ import { TicketDetailResponse } from "@/lib/types";
 export default function TicketDetailPage() {
   return (
     <ProtectedRoute>
-      <TicketDetailContent />
+      <Suspense fallback={null}>
+        <TicketDetailContent />
+      </Suspense>
     </ProtectedRoute>
   );
 }
 
 function TicketDetailContent() {
   const params = useParams<{ ticketId: string }>();
+  const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const isFromAdmin = searchParams.get("from") === "admin" && user?.role === "admin";
   const rawTicketId = params?.ticketId;
   const ticketId = Array.isArray(rawTicketId)
     ? decodeURIComponent(rawTicketId[0])
@@ -81,11 +87,11 @@ function TicketDetailContent() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href="/history"
+          href={isFromAdmin ? "/admin/tickets" : "/history"}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to Ticket History</span>
+          <span>{isFromAdmin ? "Back to All Tickets" : "Back to Ticket History"}</span>
         </Link>
 
         <Link

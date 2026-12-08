@@ -54,11 +54,19 @@ export function AppHeader() {
     }
   }
 
-  const navItems = [
-    { href: "/", label: "Triage Workspace", icon: Inbox },
-    { href: "/history", label: "Ticket History", icon: History },
-    { href: "/evaluation", label: "Evaluation", icon: BarChart3 },
-  ];
+  const isAdmin = user?.role === "admin";
+  const navItems = isAdmin
+    ? [
+        { href: "/admin", label: "Admin Dashboard", icon: BarChart3 },
+        { href: "/admin/users", label: "Users", icon: User },
+        { href: "/admin/tickets", label: "All Tickets", icon: History },
+        { href: "/", label: "Triage Workspace", icon: Inbox },
+      ]
+    : [
+        { href: "/", label: "Triage Workspace", icon: Inbox },
+        { href: "/history", label: "Ticket History", icon: History },
+        { href: "/evaluation", label: "Evaluation", icon: BarChart3 },
+      ];
 
   const isAuthenticated = status === "authenticated" && user !== null;
 
@@ -115,10 +123,19 @@ export function AppHeader() {
 
               <div
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
-                title={user.email}
+                title={`${user.email} (${user.role})`}
               >
                 <User className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                 <span className="max-w-[140px] truncate">{user.name}</span>
+                <span
+                  className={
+                    user.role === "admin"
+                      ? "rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700"
+                      : "rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700"
+                  }
+                >
+                  {user.role === "admin" ? "Admin" : "Agent"}
+                </span>
               </div>
 
               <button

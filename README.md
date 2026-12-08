@@ -142,13 +142,18 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `POST` | `/api/v1/auth/resend-verification-otp` | Public | Re-issue and email a new OTP with 60s cooldown & hourly caps (generic `200 OK`) |
 | `POST` | `/api/v1/auth/login` | Public | Authenticate a verified user and set `HttpOnly` session cookie (`403 EMAIL_NOT_VERIFIED` if unverified) |
 | `POST` | `/api/v1/auth/logout` | Cookie + CSRF | Clear authentication and CSRF cookies |
-| `GET` | `/api/v1/auth/me` | Required (Verified) | Return the current authenticated, verified user (`is_verified` included) |
-| `POST` | `/api/v1/triage` | Required (Verified) | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
-| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Verified) | List saved tickets owned by the current user, newest first |
-| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Verified) | Retrieve one saved ticket owned by the current user (`403` if owned by another user, `404` if missing) |
-| `GET` | `/api/v1/tickets/samples` | Required (Verified) | Return the 30 synthetic sample tickets and expected labels |
-| `GET` | `/api/v1/evaluation/results` | Required (Verified) | Return the latest evaluation summary or compute on request |
-| `POST` | `/api/v1/evaluation/run` | Required (Verified) | Run evaluation against the 30 labeled synthetic tickets |
+| `GET` | `/api/v1/auth/me` | Required (Active & Verified) | Return the current authenticated, verified user (`role` and `is_active` included) |
+| `POST` | `/api/v1/triage` | Required (Active & Verified) | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
+| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Active & Verified) | List saved tickets owned by the current user, newest first |
+| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Owner or Admin) | Retrieve a saved ticket owned by the user, or any ticket for an Admin (`403` otherwise) |
+| `GET` | `/api/v1/tickets/samples` | Required (Active & Verified) | Return the 30 synthetic sample tickets and expected labels |
+| `GET` | `/api/v1/evaluation/results` | Required (Active & Verified) | Return the latest evaluation summary or compute on request |
+| `POST` | `/api/v1/evaluation/run` | Required (Active & Verified) | Run evaluation against the 30 labeled synthetic tickets |
+| `GET` | `/api/v1/admin/overview` | Required (Admin) | Return platform user role/status counts and total triaged ticket count |
+| `GET` | `/api/v1/admin/users?page=1&page_size=10` | Required (Admin) | List registered accounts with role, verification, and status (`password_hash` omitted) |
+| `PATCH` | `/api/v1/admin/users/{user_id}/role` | Required (Admin + CSRF) | Promote/demote user role (`admin` \| `agent`); blocks demoting the last active Admin |
+| `PATCH` | `/api/v1/admin/users/{user_id}/status` | Required (Admin + CSRF) | Activate/disable a user; blocks self-disable and disabling the last active Admin |
+| `GET` | `/api/v1/admin/tickets?page=1&page_size=10` | Required (Admin) | List all triaged tickets across all users with owner metadata |
 
 ---
 
@@ -182,6 +187,9 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `OTP_MAX_ATTEMPTS` | `5` | Maximum failed OTP attempts before invalidation |
 | `OTP_MAX_SENDS_PER_HOUR` | `5` | Maximum OTPs issued per account per hour |
 | `OTP_RESEND_IP_LIMIT_PER_HOUR` | `20` | Maximum resend requests per client IP per hour |
+| `ADMIN_NAME` | *(optional)* | Full name used only by `python -m app.cli.provision_admin --from-env` |
+| `ADMIN_EMAIL` | *(optional)* | Email used only by `python -m app.cli.provision_admin --from-env` |
+| `ADMIN_PASSWORD` | *(optional)* | Password (8+ chars) used only by `python -m app.cli.provision_admin --from-env` |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -199,6 +207,27 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 4. Enter the 6-digit code from your configured sandbox SMTP inbox (or test wrong codes to see validation errors) and submit.
 5. After verification succeeds, sign in on `/login`, submit a ticket in the Triage Workspace (`/`), refresh the browser (session persists), and open **Ticket History** (`/history`) to view your saved ticket.
 6. Register a second unverified account and attempt to sign in before verifying — confirm `EMAIL_NOT_VERIFIED` blocks access and links to `/verify-email`.
+
+---
+
+## Role-Based Access Control (Admin & Agent Roles)
+
+- **Default Role:** Public registration always assigns `role = "agent"` and `is_active = true` (any client-supplied role or status fields are ignored), and email OTP verification remains mandatory before signing in.
+- **Initial Admin Provisioning (CLI Only):** There is no public Admin signup endpoint. After running `alembic upgrade head` (which includes `0004_add_user_role_and_status`), provision or promote the first Admin idempotently from `backend/`:
+
+```bash
+cd backend
+# Option A: Promote an existing verified active user to Admin
+.venv/bin/python -m app.cli.provision_admin --email your-verified-user@example.com
+
+# Option B: Create the initial verified Admin using ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD
+.venv/bin/python -m app.cli.provision_admin --from-env
+```
+
+- **Role-Based Routes & Isolation:**
+  - **Agents** sign in to `/` (also aliased at `/dashboard`), can view only their own `/history` tickets, and receive `403 Forbidden` on `/api/v1/admin/*` and cross-user `/api/v1/tickets/{ticket_id}` requests.
+  - **Admins** sign in to `/admin` (Admin Dashboard), can manage roles and `is_active` status at `/admin/users` (protected against self-disable and demoting/disabling the last active Admin), and can inspect all organization tickets at `/admin/tickets`.
+  - **Disabled accounts** (`is_active = false`) are blocked with `403 ACCOUNT_DISABLED` on login and on existing authenticated sessions.
 
 ---
 

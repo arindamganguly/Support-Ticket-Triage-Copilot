@@ -52,7 +52,7 @@ export function VerifyEmailForm() {
 
   useEffect(() => {
     if (status === "authenticated" && user?.is_verified) {
-      router.replace("/");
+      router.replace(user.role === "admin" ? "/admin" : "/");
     }
   }, [status, user, router]);
 

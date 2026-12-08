@@ -1,4 +1,8 @@
 import {
+  AdminOverviewResponse,
+  AdminTicketsListResponse,
+  AdminUserActionResponse,
+  AdminUsersListResponse,
   AuthMeResponse,
   EvaluationSummaryResponse,
   HealthResponse,
@@ -13,6 +17,7 @@ import {
   TicketDetailResponse,
   TicketHistoryListResponse,
   TriageResponse,
+  UserRole,
   VerifyEmailRequest,
   VerifyEmailResponse,
 } from "./types";
@@ -298,4 +303,71 @@ export async function runEvaluation(params?: {
       assisted_minutes_per_ticket: params?.assistedMinutes ?? 1.5,
     }),
   });
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
+  return requestJson<AdminOverviewResponse>("/api/v1/admin/overview", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function fetchAdminUsers(
+  page = 1,
+  pageSize = 10
+): Promise<AdminUsersListResponse> {
+  const search = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  return requestJson<AdminUsersListResponse>(
+    `/api/v1/admin/users?${search.toString()}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function updateAdminUserRole(
+  userId: string,
+  role: UserRole
+): Promise<AdminUserActionResponse> {
+  return requestJson<AdminUserActionResponse>(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/role`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    }
+  );
+}
+
+export async function updateAdminUserStatus(
+  userId: string,
+  isActive: boolean
+): Promise<AdminUserActionResponse> {
+  return requestJson<AdminUserActionResponse>(
+    `/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ is_active: isActive }),
+    }
+  );
+}
+
+export async function fetchAdminTickets(
+  page = 1,
+  pageSize = 10
+): Promise<AdminTicketsListResponse> {
+  const search = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  return requestJson<AdminTicketsListResponse>(
+    `/api/v1/admin/tickets?${search.toString()}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
 }

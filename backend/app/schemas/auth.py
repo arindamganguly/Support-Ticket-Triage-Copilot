@@ -1,5 +1,13 @@
+from enum import Enum
 import re
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
+
+class UserRole(str, Enum):
+    """Supported application roles."""
+
+    ADMIN = "admin"
+    AGENT = "agent"
 
 _OTP_PATTERN = re.compile(r"^\d{6}$")
 
@@ -81,6 +89,8 @@ class UserPublic(BaseModel):
     id: str
     name: str
     email: str
+    role: UserRole
+    is_active: bool
     is_verified: bool
 
 

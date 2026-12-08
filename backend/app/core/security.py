@@ -239,6 +239,15 @@ def get_current_user(
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required.")
 
+    if not user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "ACCOUNT_DISABLED",
+                "message": "This account is disabled. Contact an administrator.",
+            },
+        )
+
     if not user.is_verified:
         raise HTTPException(
             status_code=403,

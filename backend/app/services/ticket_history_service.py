@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.ticket import Ticket
+from app.schemas.auth import UserRole
 from app.schemas.ticket import (
     TicketDetailResponse,
     TicketHistoryItem,
@@ -113,12 +114,13 @@ def get_ticket_detail(
     db: Session,
     ticket_id: str,
     user_id: str,
+    user_role: str = UserRole.AGENT.value,
 ) -> TicketDetailResponse | None:
-    """Retrieve a stored ticket owned by user_id, raising if owned by someone else."""
+    """Retrieve a stored ticket if owned by user_id or requested by an Admin."""
     row = db.get(Ticket, ticket_id)
     if row is None:
         return None
-    if row.user_id != user_id:
+    if user_role != UserRole.ADMIN.value and row.user_id != user_id:
         raise TicketAccessDeniedError("You do not have permission to access this ticket.")
 
     return TicketDetailResponse(

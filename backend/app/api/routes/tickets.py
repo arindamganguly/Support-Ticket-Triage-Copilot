@@ -70,6 +70,7 @@ def get_saved_ticket(
             db=db,
             ticket_id=ticket_id,
             user_id=current_user.id,
+            user_role=current_user.role,
         )
     except TicketAccessDeniedError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc

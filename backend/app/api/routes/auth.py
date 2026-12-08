@@ -26,6 +26,7 @@ from app.schemas.auth import (
     ResendOTPRequest,
     ResendOTPResponse,
     UserPublic,
+    UserRole,
     VerifyEmailRequest,
     VerifyEmailResponse,
 )
@@ -63,6 +64,8 @@ def _to_public_user(user: User) -> UserPublic:
         id=user.id,
         name=user.name,
         email=user.email,
+        role=UserRole(user.role),
+        is_active=user.is_active,
         is_verified=user.is_verified,
     )
 
@@ -285,6 +288,15 @@ def login(
         )
 
     login_rate_limiter.reset(rate_key)
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "ACCOUNT_DISABLED",
+                "message": "This account is disabled. Contact an administrator.",
+            },
+        )
 
     if not user.is_verified:
         raise HTTPException(

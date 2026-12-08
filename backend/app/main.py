@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import auth, evaluation, health, tickets, triage
+from app.api.routes import admin, auth, evaluation, health, tickets, triage
 from app.core.config import get_settings
 
 
@@ -21,7 +21,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
     )
 
@@ -71,6 +71,7 @@ def create_app() -> FastAPI:
     api_prefix = "/api/v1"
     app.include_router(health.router, prefix=api_prefix)
     app.include_router(auth.router, prefix=api_prefix)
+    app.include_router(admin.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)
     app.include_router(tickets.router, prefix=api_prefix)
     app.include_router(evaluation.router, prefix=api_prefix)
