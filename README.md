@@ -153,7 +153,13 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `GET` | `/api/v1/admin/users?page=1&page_size=10` | Required (Admin) | List registered accounts with role, verification, and status (`password_hash` omitted) |
 | `PATCH` | `/api/v1/admin/users/{user_id}/role` | Required (Admin + CSRF) | Promote/demote user role (`admin` \| `agent`); blocks demoting the last active Admin |
 | `PATCH` | `/api/v1/admin/users/{user_id}/status` | Required (Admin + CSRF) | Activate/disable a user; blocks self-disable and disabling the last active Admin |
-| `GET` | `/api/v1/admin/tickets?page=1&page_size=10` | Required (Admin) | List all triaged tickets across all users with owner metadata |
+| `GET` | `/api/v1/admin/tickets?page=1&page_size=10` | Required (Admin) | List tickets across users with `assignment=all\|assigned\|unassigned`, `status`, `urgency`, `assigned_to_id`, and `search` filters |
+| `POST` | `/api/v1/admin/tickets/{ticket_id}/assign` | Required (Admin + CSRF) | Atomically assign or reassign an eligible ticket to an active verified Agent and record `ticket_assignment_history` |
+| `POST` | `/api/v1/admin/tickets/{ticket_id}/reassign` | Required (Admin + CSRF) | Reassign an open ticket to another active verified Agent (`409 Conflict` if stale concurrency or terminal status) |
+| `GET` | `/api/v1/admin/tickets/{ticket_id}/assignments` | Required (Admin) | List assignment history transitions (`from_agent`, `to_agent`, `changed_by`, `changed_at`) |
+| `GET` | `/api/v1/admin/agents/workload` | Required (Admin) | Return active verified Agents with SQL-aggregated active workload counts (excluding `resolved`/`closed`) |
+| `GET` | `/api/v1/agent/tickets?page=1&page_size=10` | Required (Active & Verified) | List tickets assigned to the signed-in user with `status`, `urgency`, and `search` filters |
+| `GET` | `/api/v1/agent/workload` | Required (Active & Verified) | Return the signed-in user's assigned workload counts |
 
 ---
 

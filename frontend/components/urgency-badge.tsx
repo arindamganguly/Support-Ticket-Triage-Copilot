@@ -1,12 +1,18 @@
 import {
   AlertOctagon,
   AlertTriangle,
+  CheckCircle2,
   Clock,
+  FolderClosed,
+  Loader2,
   LucideIcon,
   Minus,
+  PauseCircle,
 } from "lucide-react";
 import {
+  STATUS_LABELS,
   TOPIC_LABELS,
+  TicketStatus,
   TicketTopic,
   TicketUrgency,
   URGENCY_LABELS,
@@ -31,6 +37,32 @@ const URGENCY_STYLES: Record<
   low: {
     badge: "border-[#E4E7EC] bg-[#F2F4F7] text-[#475467]",
     icon: Minus,
+  },
+};
+
+const STATUS_STYLES: Record<
+  TicketStatus,
+  { badge: string; icon: LucideIcon }
+> = {
+  open: {
+    badge: "border-[#C5D7E5] bg-[#EEF4F8] text-[#1F4661]",
+    icon: Clock,
+  },
+  in_progress: {
+    badge: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
+    icon: Loader2,
+  },
+  pending: {
+    badge: "border-[#E4E7EC] bg-[#F7F8FA] text-[#475467]",
+    icon: PauseCircle,
+  },
+  resolved: {
+    badge: "border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]",
+    icon: CheckCircle2,
+  },
+  closed: {
+    badge: "border-[#E4E7EC] bg-[#F2F4F7] text-[#667085]",
+    icon: FolderClosed,
   },
 };
 
@@ -71,6 +103,28 @@ export function TopicBadge({
       className={`inline-flex items-center rounded border border-[#C5D7E5] bg-[#EEF4F8] font-medium text-[#1F4661] ${sizeClass}`}
     >
       {TOPIC_LABELS[topic]}
+    </span>
+  );
+}
+
+export function StatusBadge({
+  status,
+  size = "md",
+}: {
+  status: TicketStatus;
+  size?: "sm" | "md";
+}) {
+  const styles = STATUS_STYLES[status];
+  const Icon = styles.icon;
+  const sizeClass =
+    size === "sm" ? "px-2 py-0.5 text-xs" : "px-2.5 py-1 text-xs";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded border font-medium ${styles.badge} ${sizeClass}`}
+    >
+      <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{STATUS_LABELS[status]}</span>
     </span>
   );
 }

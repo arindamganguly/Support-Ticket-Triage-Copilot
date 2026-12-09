@@ -5,17 +5,19 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.ticket import Ticket
+from app.models.user import User
 from app.schemas.auth import UserRole
 from app.schemas.ticket import (
+    AssignedAgentSummary,
     TicketDetailResponse,
     TicketHistoryItem,
     TicketHistoryListResponse,
 )
-from app.schemas.triage import TicketTopic, TicketUrgency, TriageAnalysis
+from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency, TriageAnalysis
 
 
 class TicketAccessDeniedError(Exception):
-    """Raised when a user attempts to access a ticket owned by another user."""
+    """Raised when a user attempts to access a ticket they are not permitted to view."""
 
 
 def build_ticket_preview(ticket_text: str, max_length: int = 140) -> str:
@@ -23,7 +25,7 @@ def build_ticket_preview(ticket_text: str, max_length: int = 140) -> str:
     collapsed = " ".join(ticket_text.split())
     if len(collapsed) <= max_length:
         return collapsed
-    return collapsed[: max_length - 1].rstrip() + "…"
+    return collapsed[: max_length - 1].rstrip() + "..."
 
 
 def _ensure_utc(dt: datetime) -> datetime:
@@ -31,6 +33,18 @@ def _ensure_utc(dt: datetime) -> datetime:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _ensure_utc_optional(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    return _ensure_utc(dt)
+
+
+def _to_assigned_summary(user: User | None) -> AssignedAgentSummary | None:
+    if user is None:
+        return None
+    return AssignedAgentSummary(id=user.id, name=user.name, email=user.email)
 
 
 def save_triaged_ticket(
@@ -45,6 +59,7 @@ def save_triaged_ticket(
         ticket_text=ticket_text,
         topic=analysis.topic.value,
         urgency=analysis.urgency.value,
+        status=TicketStatus.OPEN.value,
         priority_score=analysis.priority_score,
         confidence=analysis.confidence,
         reason=analysis.reason,
@@ -67,7 +82,7 @@ def list_ticket_history(
     page: int = 1,
     page_size: int = 10,
 ) -> TicketHistoryListResponse:
-    """Return a paginated list of saved tickets owned by user_id, ordered newest first."""
+    """Return a paginated list of saved tickets created by user_id, ordered newest first."""
     total = (
         db.scalar(
             select(func.count()).select_from(Ticket).where(Ticket.user_id == user_id)
@@ -77,8 +92,9 @@ def list_ticket_history(
     total_pages = math.ceil(total / page_size) if total > 0 else 0
     offset = (page - 1) * page_size
 
-    rows = db.scalars(
-        select(Ticket)
+    rows = db.execute(
+        select(Ticket, User)
+        .outerjoin(User, Ticket.assigned_to_id == User.id)
         .where(Ticket.user_id == user_id)
         .order_by(Ticket.created_at.desc(), Ticket.id.desc())
         .offset(offset)
@@ -91,14 +107,17 @@ def list_ticket_history(
             ticket_preview=build_ticket_preview(row.ticket_text),
             topic=TicketTopic(row.topic),
             urgency=TicketUrgency(row.urgency),
+            status=TicketStatus(row.status),
             priority_score=row.priority_score,
             confidence=row.confidence,
             human_review_required=row.human_review_required,
             provider=row.provider,
             used_fallback=row.used_fallback,
             created_at=_ensure_utc(row.created_at),
+            assigned_agent=_to_assigned_summary(assigned_user),
+            assigned_at=_ensure_utc_optional(row.assigned_at),
         )
-        for row in rows
+        for row, assigned_user in rows
     ]
 
     return TicketHistoryListResponse(
@@ -116,18 +135,30 @@ def get_ticket_detail(
     user_id: str,
     user_role: str = UserRole.AGENT.value,
 ) -> TicketDetailResponse | None:
-    """Retrieve a stored ticket if owned by user_id or requested by an Admin."""
+    """Retrieve a stored ticket if permitted for caller (Admin, assigned Agent, or unassigned creator)."""
     row = db.get(Ticket, ticket_id)
     if row is None:
         return None
-    if user_role != UserRole.ADMIN.value and row.user_id != user_id:
-        raise TicketAccessDeniedError("You do not have permission to access this ticket.")
+
+    if user_role != UserRole.ADMIN.value:
+        if row.assigned_to_id is not None:
+            if row.assigned_to_id != user_id:
+                raise TicketAccessDeniedError(
+                    "You do not have permission to access this ticket."
+                )
+        elif row.user_id != user_id:
+            raise TicketAccessDeniedError(
+                "You do not have permission to access this ticket."
+            )
+
+    assigned_user = db.get(User, row.assigned_to_id) if row.assigned_to_id else None
 
     return TicketDetailResponse(
         ticket_id=row.id,
         ticket_text=row.ticket_text,
         topic=TicketTopic(row.topic),
         urgency=TicketUrgency(row.urgency),
+        status=TicketStatus(row.status),
         priority_score=row.priority_score,
         confidence=row.confidence,
         reason=row.reason,
@@ -138,4 +169,6 @@ def get_ticket_detail(
         used_fallback=row.used_fallback,
         fallback_reason=row.fallback_reason,
         created_at=_ensure_utc(row.created_at),
+        assigned_agent=_to_assigned_summary(assigned_user),
+        assigned_at=_ensure_utc_optional(row.assigned_at),
     )

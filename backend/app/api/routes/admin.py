@@ -13,14 +13,31 @@ from app.schemas.admin import (
     UpdateUserRoleRequest,
     UpdateUserStatusRequest,
 )
+from app.schemas.assignment import (
+    AgentWorkloadListResponse,
+    AssignTicketRequest,
+    AssignTicketResponse,
+    AssignmentFilter,
+    TicketAssignmentHistoryResponse,
+)
+from app.schemas.triage import TicketStatus, TicketUrgency
 from app.services.admin_service import (
     AdminActionRejectedError,
     UserNotFoundError,
     get_admin_overview,
-    list_all_tickets_paginated,
     list_users_paginated,
     update_user_role,
     update_user_status,
+)
+from app.services.ticket_assignment_service import (
+    AssignmentConflictError,
+    InvalidAssignmentTargetError,
+    TargetAgentNotFoundError,
+    TicketNotFoundError,
+    assign_ticket_to_agent,
+    get_all_agents_workload,
+    get_ticket_assignment_history,
+    list_admin_tickets_filtered,
 )
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -127,12 +144,114 @@ def change_user_status(
 def list_all_tickets(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=10, ge=1, le=50),
+    assignment: AssignmentFilter = Query(default=AssignmentFilter.ALL),
+    status: TicketStatus | None = Query(default=None),
+    urgency: TicketUrgency | None = Query(default=None),
+    assigned_to_id: str | None = Query(default=None, max_length=36),
+    search: str | None = Query(default=None, max_length=200),
     current_admin: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> AdminTicketsListResponse:
-    """List all saved tickets across all users with pagination (Admin only)."""
+    """List saved tickets across all users with assignment/status filters and search (Admin only)."""
     try:
-        return list_all_tickets_paginated(db=db, page=page, page_size=page_size)
+        return list_admin_tickets_filtered(
+            db=db,
+            page=page,
+            page_size=page_size,
+            assignment=assignment,
+            status=status,
+            urgency=urgency,
+            assigned_to_id=assigned_to_id,
+            search=search,
+        )
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+@router.get("/agents/workload", response_model=AgentWorkloadListResponse)
+def list_agents_workload(
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AgentWorkloadListResponse:
+    """Return active verified Agents and their database-aggregated workload counts (Admin only)."""
+    try:
+        return get_all_agents_workload(db=db)
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+def _perform_ticket_assignment(
+    ticket_id: str,
+    payload: AssignTicketRequest,
+    current_admin: User,
+    db: Session,
+) -> AssignTicketResponse:
+    check_expected = "expected_assigned_to_id" in payload.model_fields_set
+    try:
+        return assign_ticket_to_agent(
+            db=db,
+            ticket_id=ticket_id,
+            agent_id=payload.agent_id,
+            acting_admin=current_admin,
+            expected_assigned_to_id=payload.expected_assigned_to_id,
+            check_expected=check_expected,
+        )
+    except (TicketNotFoundError, TargetAgentNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except AssignmentConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except InvalidAssignmentTargetError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+@router.post("/tickets/{ticket_id}/assign", response_model=AssignTicketResponse)
+def assign_ticket(
+    ticket_id: str,
+    payload: AssignTicketRequest,
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AssignTicketResponse:
+    """Assign or reassign a ticket to an active verified Agent (Admin only)."""
+    return _perform_ticket_assignment(ticket_id, payload, current_admin, db)
+
+
+@router.post("/tickets/{ticket_id}/reassign", response_model=AssignTicketResponse)
+def reassign_ticket(
+    ticket_id: str,
+    payload: AssignTicketRequest,
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AssignTicketResponse:
+    """Reassign an open ticket to an active verified Agent (Admin only)."""
+    return _perform_ticket_assignment(ticket_id, payload, current_admin, db)
+
+
+@router.get(
+    "/tickets/{ticket_id}/assignments",
+    response_model=TicketAssignmentHistoryResponse,
+)
+def ticket_assignment_history(
+    ticket_id: str,
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> TicketAssignmentHistoryResponse:
+    """Return assignment history records for a ticket (Admin only)."""
+    try:
+        return get_ticket_assignment_history(db=db, ticket_id=ticket_id)
+    except TicketNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
         raise HTTPException(
             status_code=503,

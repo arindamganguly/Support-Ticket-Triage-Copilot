@@ -32,6 +32,17 @@ function TicketDetailContent() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const isFromAdmin = searchParams.get("from") === "admin" && user?.role === "admin";
+  const isFromMyTickets = searchParams.get("from") === "my-tickets";
+  const backHref = isFromAdmin
+    ? "/admin/tickets"
+    : isFromMyTickets
+      ? "/agent/my-tickets"
+      : "/history";
+  const backLabel = isFromAdmin
+    ? "Back to Ticket Management"
+    : isFromMyTickets
+      ? "Back to My Tickets"
+      : "Back to Ticket History";
   const rawTicketId = params?.ticketId;
   const ticketId = Array.isArray(rawTicketId)
     ? decodeURIComponent(rawTicketId[0])
@@ -87,11 +98,11 @@ function TicketDetailContent() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={isFromAdmin ? "/admin/tickets" : "/history"}
+          href={backHref}
           className="inline-flex items-center gap-1.5 rounded-md border border-[#E4E7EC] bg-white px-3 py-1.5 text-xs font-semibold text-[#17212B] hover:bg-[#F2F4F7] focus:outline-none focus:ring-2 focus:ring-[#285779]"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{isFromAdmin ? "Back to All Tickets" : "Back to Ticket History"}</span>
+          <span>{backLabel}</span>
         </Link>
 
         <Link

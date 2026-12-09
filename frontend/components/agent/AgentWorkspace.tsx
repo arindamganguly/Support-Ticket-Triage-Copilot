@@ -16,8 +16,9 @@ import { TicketInput } from "@/components/ticket-input";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { EmptyState, InlineAlert } from "@/components/ui/feedback";
 import { TopicBadge, UrgencyBadge } from "@/components/urgency-badge";
-import { ApiError, fetchTicketHistory, triageTicket } from "@/lib/api";
+import { ApiError, fetchAgentWorkload, fetchTicketHistory, triageTicket } from "@/lib/api";
 import {
+  AgentWorkloadItem,
   SampleTicket,
   TOPIC_LABELS,
   TicketHistoryItem,
@@ -50,6 +51,7 @@ export function AgentWorkspace() {
 
   const [recentTickets, setRecentTickets] = useState<TicketHistoryItem[]>([]);
   const [totalTickets, setTotalTickets] = useState<number | null>(null);
+  const [workload, setWorkload] = useState<AgentWorkloadItem | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
@@ -63,9 +65,13 @@ export function AgentWorkspace() {
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      const response = await fetchTicketHistory(1, 20);
+      const [response, workloadRes] = await Promise.all([
+        fetchTicketHistory(1, 20),
+        fetchAgentWorkload(),
+      ]);
       setRecentTickets(response.items);
       setTotalTickets(response.total);
+      setWorkload(workloadRes);
     } catch (err) {
       setHistoryError(
         err instanceof ApiError
@@ -178,6 +184,17 @@ export function AgentWorkspace() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {workload !== null && (
+            <Link
+              href="/agent/my-tickets"
+              className="rounded-md border border-[#C5D7E5] bg-[#EEF4F8] px-3 py-1.5 text-xs hover:bg-[#dce8f0]"
+            >
+              <span className="text-[#1F4661]">Assigned workload: </span>
+              <strong className="font-semibold tabular-nums text-[#17212B]">
+                {workload.active_ticket_count} active
+              </strong>
+            </Link>
+          )}
           {totalTickets !== null && (
             <div className="rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-3 py-1.5 text-xs">
               <span className="text-[#667085]">Saved tickets: </span>

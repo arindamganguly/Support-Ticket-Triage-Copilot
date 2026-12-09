@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import admin, auth, evaluation, health, tickets, triage
+from app.api.routes import admin, agent, auth, evaluation, health, tickets, triage
 from app.core.config import get_settings
 
 
@@ -72,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router, prefix=api_prefix)
     app.include_router(auth.router, prefix=api_prefix)
     app.include_router(admin.router, prefix=api_prefix)
+    app.include_router(agent.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)
     app.include_router(tickets.router, prefix=api_prefix)
     app.include_router(evaluation.router, prefix=api_prefix)

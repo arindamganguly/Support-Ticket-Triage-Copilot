@@ -1,7 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel
 
-from app.schemas.triage import TicketTopic, TicketUrgency
+from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
 
 
 class SampleTicket(BaseModel):
@@ -22,6 +22,14 @@ class SampleTicketsResponse(BaseModel):
     dataset_note: str
 
 
+class AssignedAgentSummary(BaseModel):
+    """Minimal safe summary of a user assigned to or auditing a ticket."""
+
+    id: str
+    name: str
+    email: str
+
+
 class TicketHistoryItem(BaseModel):
     """Compact summary of a saved ticket record for paginated history lists."""
 
@@ -29,12 +37,15 @@ class TicketHistoryItem(BaseModel):
     ticket_preview: str
     topic: TicketTopic
     urgency: TicketUrgency
+    status: TicketStatus = TicketStatus.OPEN
     priority_score: int
     confidence: float
     human_review_required: bool
     provider: str
     used_fallback: bool
     created_at: datetime
+    assigned_agent: AssignedAgentSummary | None = None
+    assigned_at: datetime | None = None
 
 
 class TicketHistoryListResponse(BaseModel):
@@ -54,6 +65,7 @@ class TicketDetailResponse(BaseModel):
     ticket_text: str
     topic: TicketTopic
     urgency: TicketUrgency
+    status: TicketStatus = TicketStatus.OPEN
     priority_score: int
     confidence: float
     reason: str
@@ -64,3 +76,5 @@ class TicketDetailResponse(BaseModel):
     used_fallback: bool
     fallback_reason: str | None = None
     created_at: datetime
+    assigned_agent: AssignedAgentSummary | None = None
+    assigned_at: datetime | None = None

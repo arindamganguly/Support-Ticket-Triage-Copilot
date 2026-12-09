@@ -23,6 +23,28 @@ class TicketUrgency(str, Enum):
     CRITICAL = "critical"
 
 
+class TicketStatus(str, Enum):
+    """Allowed lifecycle statuses for support tickets."""
+
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    PENDING = "pending"
+    RESOLVED = "resolved"
+    CLOSED = "closed"
+
+
+ACTIVE_TICKET_STATUSES = {
+    TicketStatus.OPEN.value,
+    TicketStatus.IN_PROGRESS.value,
+    TicketStatus.PENDING.value,
+}
+
+TERMINAL_TICKET_STATUSES = {
+    TicketStatus.RESOLVED.value,
+    TicketStatus.CLOSED.value,
+}
+
+
 URGENCY_TO_PRIORITY_SCORE: dict[TicketUrgency, int] = {
     TicketUrgency.LOW: 1,
     TicketUrgency.MEDIUM: 2,

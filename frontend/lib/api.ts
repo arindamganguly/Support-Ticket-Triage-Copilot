@@ -3,6 +3,11 @@ import {
   AdminTicketsListResponse,
   AdminUserActionResponse,
   AdminUsersListResponse,
+  AgentTicketsListResponse,
+  AgentWorkloadItem,
+  AgentWorkloadListResponse,
+  AssignTicketResponse,
+  AssignmentFilter,
   AuthMeResponse,
   EvaluationSummaryResponse,
   HealthResponse,
@@ -14,8 +19,11 @@ import {
   ResendOTPRequest,
   ResendOTPResponse,
   SampleTicketsResponse,
+  TicketAssignmentHistoryResponse,
   TicketDetailResponse,
   TicketHistoryListResponse,
+  TicketStatus,
+  TicketUrgency,
   TriageResponse,
   UserRole,
   VerifyEmailRequest,
@@ -357,12 +365,34 @@ export async function updateAdminUserStatus(
 
 export async function fetchAdminTickets(
   page = 1,
-  pageSize = 10
+  pageSize = 10,
+  filters?: {
+    assignment?: AssignmentFilter;
+    status?: TicketStatus | "all";
+    urgency?: TicketUrgency | "all";
+    assignedToId?: string;
+    search?: string;
+  }
 ): Promise<AdminTicketsListResponse> {
   const search = new URLSearchParams({
     page: String(page),
     page_size: String(pageSize),
   });
+  if (filters?.assignment && filters.assignment !== "all") {
+    search.set("assignment", filters.assignment);
+  }
+  if (filters?.status && filters.status !== "all") {
+    search.set("status", filters.status);
+  }
+  if (filters?.urgency && filters.urgency !== "all") {
+    search.set("urgency", filters.urgency);
+  }
+  if (filters?.assignedToId) {
+    search.set("assigned_to_id", filters.assignedToId);
+  }
+  if (filters?.search && filters.search.trim()) {
+    search.set("search", filters.search.trim());
+  }
   return requestJson<AdminTicketsListResponse>(
     `/api/v1/admin/tickets?${search.toString()}`,
     {
@@ -370,4 +400,78 @@ export async function fetchAdminTickets(
       cache: "no-store",
     }
   );
+}
+
+export async function fetchAdminAgentWorkload(): Promise<AgentWorkloadListResponse> {
+  return requestJson<AgentWorkloadListResponse>("/api/v1/admin/agents/workload", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function assignAdminTicket(
+  ticketId: string,
+  agentId: string,
+  expectedAssignedToId: string | null
+): Promise<AssignTicketResponse> {
+  return requestJson<AssignTicketResponse>(
+    `/api/v1/admin/tickets/${encodeURIComponent(ticketId)}/assign`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        agent_id: agentId,
+        expected_assigned_to_id: expectedAssignedToId,
+      }),
+    }
+  );
+}
+
+export async function fetchTicketAssignmentHistory(
+  ticketId: string
+): Promise<TicketAssignmentHistoryResponse> {
+  return requestJson<TicketAssignmentHistoryResponse>(
+    `/api/v1/admin/tickets/${encodeURIComponent(ticketId)}/assignments`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function fetchAgentTickets(
+  page = 1,
+  pageSize = 10,
+  filters?: {
+    status?: TicketStatus | "all";
+    urgency?: TicketUrgency | "all";
+    search?: string;
+  }
+): Promise<AgentTicketsListResponse> {
+  const search = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  if (filters?.status && filters.status !== "all") {
+    search.set("status", filters.status);
+  }
+  if (filters?.urgency && filters.urgency !== "all") {
+    search.set("urgency", filters.urgency);
+  }
+  if (filters?.search && filters.search.trim()) {
+    search.set("search", filters.search.trim());
+  }
+  return requestJson<AgentTicketsListResponse>(
+    `/api/v1/agent/tickets?${search.toString()}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function fetchAgentWorkload(): Promise<AgentWorkloadItem> {
+  return requestJson<AgentWorkloadItem>("/api/v1/agent/workload", {
+    method: "GET",
+    cache: "no-store",
+  });
 }

@@ -9,7 +9,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { TicketDetailResponse, TriageResponse } from "@/lib/types";
-import { TopicBadge, UrgencyBadge } from "./urgency-badge";
+import { StatusBadge, TopicBadge, UrgencyBadge } from "./urgency-badge";
 
 interface TriageResultCardProps {
   result: TriageResponse | TicketDetailResponse;
@@ -151,6 +151,23 @@ export function TriageResultCard({
           </p>
         </div>
       </div>
+
+      {"status" in result && (result.status || result.assigned_agent !== undefined) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[#667085]">Status:</span>
+            {result.status && <StatusBadge status={result.status} size="sm" />}
+          </div>
+          <div className="text-[#667085]">
+            <span>Assigned Agent: </span>
+            <strong className="font-semibold text-[#17212B]">
+              {result.assigned_agent
+                ? `${result.assigned_agent.name} (${result.assigned_agent.email})`
+                : "Not assigned"}
+            </strong>
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 space-y-3">
         <div className="rounded-md border border-[#E4E7EC] p-3.5">

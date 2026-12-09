@@ -32,12 +32,14 @@ const PUBLIC_PATHS = new Set([
 
 function getPageTitle(pathname: string): string {
   if (pathname === "/dashboard") return "Agent Workspace";
+  if (pathname === "/agent/my-tickets") return "My Tickets";
   if (pathname === "/history") return "Ticket History";
   if (pathname.startsWith("/history/")) return "Ticket Detail";
   if (pathname === "/evaluation") return "Evaluation";
   if (pathname === "/admin") return "Admin Dashboard";
   if (pathname === "/admin/users") return "User Management";
-  if (pathname === "/admin/tickets") return "All Tickets";
+  if (pathname === "/admin/tickets") return "Ticket Management";
+  if (pathname === "/admin/agents") return "Agent Workload";
   return "Workspace";
 }
 
@@ -247,12 +249,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const adminNavItems = [
     { href: "/admin", label: "Admin Dashboard", icon: Shield },
+    { href: "/admin/tickets", label: "Ticket Management", icon: Ticket },
+    { href: "/admin/agents", label: "Agent Workload", icon: Activity },
     { href: "/admin/users", label: "User Management", icon: Users },
-    { href: "/admin/tickets", label: "All Tickets", icon: Ticket },
   ];
 
   const agentNavItems = [
     { href: "/dashboard", label: "Agent Workspace", icon: Inbox },
+    { href: "/agent/my-tickets", label: "My Tickets", icon: Ticket },
     {
       href: "/history",
       label: isAdmin ? "My Ticket History" : "Ticket History",

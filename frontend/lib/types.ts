@@ -8,7 +8,22 @@ export type TicketTopic =
 
 export type TicketUrgency = "low" | "medium" | "high" | "critical";
 
+export type TicketStatus =
+  | "open"
+  | "in_progress"
+  | "pending"
+  | "resolved"
+  | "closed";
+
+export type AssignmentFilter = "all" | "assigned" | "unassigned";
+
 export type UserRole = "admin" | "agent";
+
+export interface AssignedAgentSummary {
+  id: string;
+  name: string;
+  email: string;
+}
 
 export interface AuthUser {
   id: string;
@@ -106,12 +121,15 @@ export interface TicketHistoryItem {
   ticket_preview: string;
   topic: TicketTopic;
   urgency: TicketUrgency;
+  status?: TicketStatus;
   priority_score: number;
   confidence: number;
   human_review_required: boolean;
   provider: string;
   used_fallback: boolean;
   created_at: string;
+  assigned_agent?: AssignedAgentSummary | null;
+  assigned_at?: string | null;
 }
 
 export interface TicketHistoryListResponse {
@@ -122,21 +140,11 @@ export interface TicketHistoryListResponse {
   total_pages: number;
 }
 
-export interface TicketDetailResponse {
-  ticket_id: string;
+export interface TicketDetailResponse extends TriageResponse {
   ticket_text: string;
-  topic: TicketTopic;
-  urgency: TicketUrgency;
-  priority_score: number;
-  confidence: number;
-  reason: string;
-  suggested_next_step: string;
-  draft_reply: string;
-  human_review_required: boolean;
-  provider: string;
-  used_fallback: boolean;
-  fallback_reason: string | null;
-  created_at: string;
+  status?: TicketStatus;
+  assigned_agent?: AssignedAgentSummary | null;
+  assigned_at?: string | null;
 }
 
 export interface SampleTicket {
@@ -207,6 +215,14 @@ export const URGENCY_LABELS: Record<TicketUrgency, string> = {
   critical: "Critical",
 };
 
+export const STATUS_LABELS: Record<TicketStatus, string> = {
+  open: "Open",
+  in_progress: "In Progress",
+  pending: "Pending",
+  resolved: "Resolved",
+  closed: "Closed",
+};
+
 export interface AdminOverviewResponse {
   total_users: number;
   admin_count: number;
@@ -245,6 +261,7 @@ export interface AdminTicketItem {
   ticket_preview: string;
   topic: TicketTopic;
   urgency: TicketUrgency;
+  status: TicketStatus;
   priority_score: number;
   confidence: number;
   human_review_required: boolean;
@@ -254,10 +271,71 @@ export interface AdminTicketItem {
   owner_id: string | null;
   owner_name: string | null;
   owner_email: string | null;
+  assigned_to_id: string | null;
+  assigned_agent: AssignedAgentSummary | null;
+  assigned_at: string | null;
 }
 
 export interface AdminTicketsListResponse {
   items: AdminTicketItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface AssignTicketResponse {
+  message: string;
+  changed: boolean;
+  assignment_history_id: string | null;
+  ticket: AdminTicketItem;
+}
+
+export interface TicketAssignmentHistoryItem {
+  id: string;
+  ticket_id: string;
+  from_agent: AssignedAgentSummary | null;
+  to_agent: AssignedAgentSummary;
+  changed_by: AssignedAgentSummary;
+  changed_at: string;
+}
+
+export interface TicketAssignmentHistoryResponse {
+  items: TicketAssignmentHistoryItem[];
+}
+
+export interface AgentWorkloadItem {
+  agent_id: string;
+  name: string;
+  email: string;
+  active_ticket_count: number;
+  open_count: number;
+  in_progress_count: number;
+  pending_count: number;
+  total_assigned_count: number;
+}
+
+export interface AgentWorkloadListResponse {
+  items: AgentWorkloadItem[];
+}
+
+export interface AgentTicketItem {
+  ticket_id: string;
+  ticket_preview: string;
+  topic: TicketTopic;
+  urgency: TicketUrgency;
+  status: TicketStatus;
+  priority_score: number;
+  confidence: number;
+  human_review_required: boolean;
+  provider: string;
+  used_fallback: boolean;
+  created_at: string;
+  assigned_at: string | null;
+}
+
+export interface AgentTicketsListResponse {
+  items: AgentTicketItem[];
   total: number;
   page: number;
   page_size: number;

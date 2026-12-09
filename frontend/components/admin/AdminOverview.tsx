@@ -15,6 +15,7 @@ import {
   UserX,
 } from "lucide-react";
 import { InlineAlert } from "@/components/ui/feedback";
+import { AgentWorkloadTable } from "@/components/workload/AgentWorkloadTable";
 import { ApiError, fetchAdminOverview } from "@/lib/api";
 import { AdminOverviewResponse } from "@/lib/types";
 
@@ -194,16 +195,16 @@ export function AdminOverview() {
             />
           </div>
           <h2 className="mt-3 text-base font-semibold text-[#17212B]">
-            All Tickets Oversight
+            Ticket Management
           </h2>
           <p className="mt-1 text-sm text-[#667085]">
-            Browse every triaged support ticket across the organization and
-            inspect full details.
+            Review unassigned and assigned support tickets, assign owners, and
+            inspect ticket details.
           </p>
         </Link>
 
         <Link
-          href="/dashboard"
+          href="/admin/agents"
           className="group rounded-lg border border-[#E4E7EC] bg-white p-5 transition-colors hover:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]"
         >
           <div className="flex items-center justify-between">
@@ -216,13 +217,16 @@ export function AdminOverview() {
             />
           </div>
           <h2 className="mt-3 text-base font-semibold text-[#17212B]">
-            Agent Workspace
+            Agent Workload
           </h2>
           <p className="mt-1 text-sm text-[#667085]">
-            Open the live ticket classification and draft reply workspace.
+            View real database-calculated assigned ticket counts per active
+            Agent.
           </p>
         </Link>
       </div>
+
+      <AgentWorkloadTable compact />
     </div>
   );
 }
