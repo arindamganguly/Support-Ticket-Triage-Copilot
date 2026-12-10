@@ -66,7 +66,7 @@ class AgentWorkloadItem(BaseModel):
     active_ticket_count: int
     open_count: int
     in_progress_count: int
-    pending_count: int
+    waiting_for_customer_count: int
     total_assigned_count: int
 
 

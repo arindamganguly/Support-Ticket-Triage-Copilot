@@ -11,7 +11,7 @@ export type TicketUrgency = "low" | "medium" | "high" | "critical";
 export type TicketStatus =
   | "open"
   | "in_progress"
-  | "pending"
+  | "waiting_for_customer"
   | "resolved"
   | "closed";
 
@@ -140,11 +140,58 @@ export interface TicketHistoryListResponse {
   total_pages: number;
 }
 
+export interface StatusHistoryActorSummary {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+}
+
+export interface TicketStatusHistoryItem {
+  id: string;
+  ticket_id: string;
+  old_status: TicketStatus | null;
+  new_status: TicketStatus;
+  changed_by: StatusHistoryActorSummary;
+  note: string | null;
+  created_at: string;
+}
+
+export interface TicketStatusHistoryResponse {
+  ticket_id: string;
+  current_status: TicketStatus;
+  allowed_next_statuses: TicketStatus[];
+  can_update_status: boolean;
+  items: TicketStatusHistoryItem[];
+}
+
+export interface UpdateTicketStatusResponse {
+  message: string;
+  ticket_id: string;
+  status: TicketStatus;
+  updated_at: string;
+  allowed_next_statuses: TicketStatus[];
+  history_entry: TicketStatusHistoryItem;
+}
+
+export interface TicketStatusCountsResponse {
+  open: number;
+  in_progress: number;
+  waiting_for_customer: number;
+  resolved: number;
+  closed: number;
+  total: number;
+  scope: string;
+}
+
 export interface TicketDetailResponse extends TriageResponse {
   ticket_text: string;
   status?: TicketStatus;
+  updated_at?: string;
   assigned_agent?: AssignedAgentSummary | null;
   assigned_at?: string | null;
+  can_update_status?: boolean;
+  allowed_next_statuses?: TicketStatus[];
 }
 
 export interface SampleTicket {
@@ -218,7 +265,7 @@ export const URGENCY_LABELS: Record<TicketUrgency, string> = {
 export const STATUS_LABELS: Record<TicketStatus, string> = {
   open: "Open",
   in_progress: "In Progress",
-  pending: "Pending",
+  waiting_for_customer: "Waiting for Customer",
   resolved: "Resolved",
   closed: "Closed",
 };
@@ -311,7 +358,7 @@ export interface AgentWorkloadItem {
   active_ticket_count: number;
   open_count: number;
   in_progress_count: number;
-  pending_count: number;
+  waiting_for_customer_count: number;
   total_assigned_count: number;
 }
 

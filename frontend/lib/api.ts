@@ -23,8 +23,11 @@ import {
   TicketDetailResponse,
   TicketHistoryListResponse,
   TicketStatus,
+  TicketStatusCountsResponse,
+  TicketStatusHistoryResponse,
   TicketUrgency,
   TriageResponse,
+  UpdateTicketStatusResponse,
   UserRole,
   VerifyEmailRequest,
   VerifyEmailResponse,
@@ -245,17 +248,61 @@ export async function triageTicket(
 
 export async function fetchTicketHistory(
   page = 1,
-  pageSize = 10
+  pageSize = 10,
+  status?: TicketStatus | "all"
 ): Promise<TicketHistoryListResponse> {
   const search = new URLSearchParams({
     page: String(page),
     page_size: String(pageSize),
   });
+  if (status && status !== "all") {
+    search.set("status", status);
+  }
   return requestJson<TicketHistoryListResponse>(
     `/api/v1/tickets?${search.toString()}`,
     {
       method: "GET",
       cache: "no-store",
+    }
+  );
+}
+
+export async function fetchTicketStatusCounts(): Promise<TicketStatusCountsResponse> {
+  return requestJson<TicketStatusCountsResponse>("/api/v1/tickets/status-counts", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function fetchTicketStatusHistory(
+  ticketId: string
+): Promise<TicketStatusHistoryResponse> {
+  return requestJson<TicketStatusHistoryResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/status-history`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function updateTicketStatus(
+  ticketId: string,
+  params: {
+    newStatus: TicketStatus;
+    note?: string;
+    expectedStatus?: TicketStatus;
+  }
+): Promise<UpdateTicketStatusResponse> {
+  return requestJson<UpdateTicketStatusResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/status`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        new_status: params.newStatus,
+        note: params.note?.trim() || undefined,
+        expected_status: params.expectedStatus,
+      }),
     }
   );
 }

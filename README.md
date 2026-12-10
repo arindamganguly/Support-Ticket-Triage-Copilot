@@ -144,8 +144,11 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `POST` | `/api/v1/auth/logout` | Cookie + CSRF | Clear authentication and CSRF cookies |
 | `GET` | `/api/v1/auth/me` | Required (Active & Verified) | Return the current authenticated, verified user (`role` and `is_active` included) |
 | `POST` | `/api/v1/triage` | Required (Active & Verified) | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
-| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Active & Verified) | List saved tickets owned by the current user, newest first |
-| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Owner or Admin) | Retrieve a saved ticket owned by the user, or any ticket for an Admin (`403` otherwise) |
+| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Active & Verified) | List saved tickets owned by the current user, with optional `status` filter |
+| `GET` | `/api/v1/tickets/status-counts` | Required (Active & Verified) | Return scoped ticket counts across `open`, `in_progress`, `waiting_for_customer`, `resolved`, and `closed` |
+| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Authorized) | Retrieve a saved ticket (`Admin`, assigned `Agent`, or unassigned creator; `403` otherwise) |
+| `GET` | `/api/v1/tickets/{ticket_id}/status-history` | Required (Authorized) | Return chronological `ticket_status_history` timeline and permitted next statuses |
+| `PATCH` | `/api/v1/tickets/{ticket_id}/status` | Required (Admin or Assigned Agent) | Validate transition (`open`, `in_progress`, `waiting_for_customer`, `resolved`, `closed`) and persist atomic history |
 | `GET` | `/api/v1/tickets/samples` | Required (Active & Verified) | Return the 30 synthetic sample tickets and expected labels |
 | `GET` | `/api/v1/evaluation/results` | Required (Active & Verified) | Return the latest evaluation summary or compute on request |
 | `POST` | `/api/v1/evaluation/run` | Required (Active & Verified) | Run evaluation against the 30 labeled synthetic tickets |

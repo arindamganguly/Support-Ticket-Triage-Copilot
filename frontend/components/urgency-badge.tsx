@@ -49,11 +49,11 @@ const STATUS_STYLES: Record<
     icon: Clock,
   },
   in_progress: {
-    badge: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
+    badge: "border-[#C5D7E5] bg-[#FFFFFF] text-[#285779]",
     icon: Loader2,
   },
-  pending: {
-    badge: "border-[#E4E7EC] bg-[#F7F8FA] text-[#475467]",
+  waiting_for_customer: {
+    badge: "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]",
     icon: PauseCircle,
   },
   resolved: {

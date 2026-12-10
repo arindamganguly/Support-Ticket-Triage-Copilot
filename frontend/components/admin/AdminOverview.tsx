@@ -16,11 +16,13 @@ import {
 } from "lucide-react";
 import { InlineAlert } from "@/components/ui/feedback";
 import { AgentWorkloadTable } from "@/components/workload/AgentWorkloadTable";
-import { ApiError, fetchAdminOverview } from "@/lib/api";
-import { AdminOverviewResponse } from "@/lib/types";
+import { ApiError, fetchAdminOverview, fetchTicketStatusCounts } from "@/lib/api";
+import { AdminOverviewResponse, TicketStatusCountsResponse } from "@/lib/types";
 
 export function AdminOverview() {
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [statusCounts, setStatusCounts] =
+    useState<TicketStatusCountsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,8 +30,12 @@ export function AdminOverview() {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchAdminOverview();
-      setOverview(data);
+      const [overviewData, countsData] = await Promise.all([
+        fetchAdminOverview(),
+        fetchTicketStatusCounts(),
+      ]);
+      setOverview(overviewData);
+      setStatusCounts(countsData);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -157,6 +163,69 @@ export function AdminOverview() {
           />
         </div>
       ) : null}
+
+      {statusCounts && (
+        <section
+          aria-labelledby="admin-status-breakdown-heading"
+          className="rounded-lg border border-[#E4E7EC] bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="admin-status-breakdown-heading"
+                className="text-sm font-semibold text-[#17212B]"
+              >
+                Ticket Lifecycle Status Breakdown
+              </h2>
+              <p className="mt-0.5 text-xs text-[#667085]">
+                Real counts across all {statusCounts.total} organization ticket
+                {statusCounts.total === 1 ? "" : "s"}.
+              </p>
+            </div>
+            <Link
+              href="/admin/tickets"
+              className="text-xs font-semibold text-[#285779] hover:text-[#1F4661] hover:underline"
+            >
+              Open Ticket Management
+            </Link>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {[
+              { key: "open", label: "Open", count: statusCounts.open },
+              {
+                key: "in_progress",
+                label: "In Progress",
+                count: statusCounts.in_progress,
+              },
+              {
+                key: "waiting_for_customer",
+                label: "Waiting for Customer",
+                count: statusCounts.waiting_for_customer,
+              },
+              {
+                key: "resolved",
+                label: "Resolved",
+                count: statusCounts.resolved,
+              },
+              { key: "closed", label: "Closed", count: statusCounts.closed },
+            ].map((item) => (
+              <Link
+                key={item.key}
+                href={`/admin/tickets?status=${item.key}`}
+                className="rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-3.5 py-3 transition-colors hover:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]"
+              >
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+                  {item.label}
+                </p>
+                <p className="mt-1 text-xl font-semibold tabular-nums text-[#17212B]">
+                  {item.count}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <Link

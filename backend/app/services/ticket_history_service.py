@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.ticket import Ticket
+from app.models.ticket_status_history import TicketStatusHistory
 from app.models.user import User
 from app.schemas.auth import UserRole
 from app.schemas.ticket import (
@@ -13,7 +14,13 @@ from app.schemas.ticket import (
     TicketHistoryItem,
     TicketHistoryListResponse,
 )
-from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency, TriageAnalysis
+from app.schemas.triage import (
+    TicketStatus,
+    TicketTopic,
+    TicketUrgency,
+    TriageAnalysis,
+    get_allowed_next_statuses,
+)
 
 
 class TicketAccessDeniedError(Exception):
@@ -53,7 +60,8 @@ def save_triaged_ticket(
     analysis: TriageAnalysis,
     user_id: str,
 ) -> Ticket:
-    """Persist a triaged ticket owned by user_id and its validated AI result."""
+    """Persist a triaged ticket owned by user_id along with its initial OPEN status history."""
+    now = datetime.now(timezone.utc)
     record = Ticket(
         user_id=user_id,
         ticket_text=ticket_text,
@@ -69,8 +77,21 @@ def save_triaged_ticket(
         provider=analysis.provider,
         used_fallback=analysis.used_fallback,
         fallback_reason=analysis.fallback_reason,
+        created_at=now,
+        updated_at=now,
     )
     db.add(record)
+    db.flush()
+
+    initial_history = TicketStatusHistory(
+        ticket_id=record.id,
+        old_status=None,
+        new_status=TicketStatus.OPEN.value,
+        changed_by_id=user_id,
+        note="Ticket created",
+        created_at=now,
+    )
+    db.add(initial_history)
     db.commit()
     db.refresh(record)
     return record
@@ -81,12 +102,15 @@ def list_ticket_history(
     user_id: str,
     page: int = 1,
     page_size: int = 10,
+    status: TicketStatus | None = None,
 ) -> TicketHistoryListResponse:
     """Return a paginated list of saved tickets created by user_id, ordered newest first."""
+    conditions = [Ticket.user_id == user_id]
+    if status is not None:
+        conditions.append(Ticket.status == status.value)
+
     total = (
-        db.scalar(
-            select(func.count()).select_from(Ticket).where(Ticket.user_id == user_id)
-        )
+        db.scalar(select(func.count()).select_from(Ticket).where(*conditions))
         or 0
     )
     total_pages = math.ceil(total / page_size) if total > 0 else 0
@@ -95,7 +119,7 @@ def list_ticket_history(
     rows = db.execute(
         select(Ticket, User)
         .outerjoin(User, Ticket.assigned_to_id == User.id)
-        .where(Ticket.user_id == user_id)
+        .where(*conditions)
         .order_by(Ticket.created_at.desc(), Ticket.id.desc())
         .offset(offset)
         .limit(page_size)
@@ -152,13 +176,18 @@ def get_ticket_detail(
             )
 
     assigned_user = db.get(User, row.assigned_to_id) if row.assigned_to_id else None
+    current_status = TicketStatus(row.status)
+    can_update = (
+        user_role == UserRole.ADMIN.value
+        or (row.assigned_to_id is not None and row.assigned_to_id == user_id)
+    )
 
     return TicketDetailResponse(
         ticket_id=row.id,
         ticket_text=row.ticket_text,
         topic=TicketTopic(row.topic),
         urgency=TicketUrgency(row.urgency),
-        status=TicketStatus(row.status),
+        status=current_status,
         priority_score=row.priority_score,
         confidence=row.confidence,
         reason=row.reason,
@@ -169,6 +198,9 @@ def get_ticket_detail(
         used_fallback=row.used_fallback,
         fallback_reason=row.fallback_reason,
         created_at=_ensure_utc(row.created_at),
+        updated_at=_ensure_utc(row.updated_at),
         assigned_agent=_to_assigned_summary(assigned_user),
         assigned_at=_ensure_utc_optional(row.assigned_at),
+        can_update_status=can_update,
+        allowed_next_statuses=get_allowed_next_statuses(current_status),
     )

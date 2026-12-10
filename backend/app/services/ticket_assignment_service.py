@@ -336,17 +336,19 @@ def _workload_select_columns():
         func.sum(case((Ticket.status == TicketStatus.IN_PROGRESS.value, 1), else_=0)),
         0,
     ).label("in_progress_count")
-    pending_case = func.coalesce(
-        func.sum(case((Ticket.status == TicketStatus.PENDING.value, 1), else_=0)),
+    waiting_case = func.coalesce(
+        func.sum(
+            case((Ticket.status == TicketStatus.WAITING_FOR_CUSTOMER.value, 1), else_=0)
+        ),
         0,
-    ).label("pending_count")
+    ).label("waiting_for_customer_count")
     total_case = func.count(Ticket.id).label("total_assigned_count")
-    return active_case, open_case, in_progress_case, pending_case, total_case
+    return active_case, open_case, in_progress_case, waiting_case, total_case
 
 
 def get_all_agents_workload(db: Session) -> AgentWorkloadListResponse:
     """Compute active workload and status breakdowns for all active verified Agents in SQL."""
-    active_col, open_col, in_progress_col, pending_col, total_col = _workload_select_columns()
+    active_col, open_col, in_progress_col, waiting_col, total_col = _workload_select_columns()
 
     rows = db.execute(
         select(
@@ -356,7 +358,7 @@ def get_all_agents_workload(db: Session) -> AgentWorkloadListResponse:
             active_col,
             open_col,
             in_progress_col,
-            pending_col,
+            waiting_col,
             total_col,
         )
         .outerjoin(Ticket, Ticket.assigned_to_id == User.id)
@@ -377,7 +379,7 @@ def get_all_agents_workload(db: Session) -> AgentWorkloadListResponse:
             active_ticket_count=int(row.active_ticket_count or 0),
             open_count=int(row.open_count or 0),
             in_progress_count=int(row.in_progress_count or 0),
-            pending_count=int(row.pending_count or 0),
+            waiting_for_customer_count=int(row.waiting_for_customer_count or 0),
             total_assigned_count=int(row.total_assigned_count or 0),
         )
         for row in rows
@@ -387,7 +389,7 @@ def get_all_agents_workload(db: Session) -> AgentWorkloadListResponse:
 
 def get_agent_workload(db: Session, *, user_id: str) -> AgentWorkloadItem:
     """Compute active workload and status breakdowns for one authenticated user in SQL."""
-    active_col, open_col, in_progress_col, pending_col, total_col = _workload_select_columns()
+    active_col, open_col, in_progress_col, waiting_col, total_col = _workload_select_columns()
 
     row = db.execute(
         select(
@@ -397,7 +399,7 @@ def get_agent_workload(db: Session, *, user_id: str) -> AgentWorkloadItem:
             active_col,
             open_col,
             in_progress_col,
-            pending_col,
+            waiting_col,
             total_col,
         )
         .outerjoin(Ticket, Ticket.assigned_to_id == User.id)
@@ -412,7 +414,7 @@ def get_agent_workload(db: Session, *, user_id: str) -> AgentWorkloadItem:
         active_ticket_count=int(row.active_ticket_count or 0),
         open_count=int(row.open_count or 0),
         in_progress_count=int(row.in_progress_count or 0),
-        pending_count=int(row.pending_count or 0),
+        waiting_for_customer_count=int(row.waiting_for_customer_count or 0),
         total_assigned_count=int(row.total_assigned_count or 0),
     )
 

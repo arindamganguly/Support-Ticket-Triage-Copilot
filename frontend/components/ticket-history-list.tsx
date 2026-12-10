@@ -18,13 +18,15 @@ import {
 } from "lucide-react";
 import { EmptyState, InlineAlert } from "@/components/ui/feedback";
 import {
+  STATUS_LABELS,
   TOPIC_LABELS,
   TicketHistoryListResponse,
+  TicketStatus,
   TicketTopic,
   TicketUrgency,
   URGENCY_LABELS,
 } from "@/lib/types";
-import { TopicBadge, UrgencyBadge } from "./urgency-badge";
+import { StatusBadge, TopicBadge, UrgencyBadge } from "./urgency-badge";
 
 interface TicketHistoryListProps {
   data: TicketHistoryListResponse | null;
@@ -32,8 +34,10 @@ interface TicketHistoryListProps {
   error: string | null;
   page: number;
   pageSize: number;
+  statusFilter: "all" | TicketStatus;
   onPageChange: (nextPage: number) => void;
   onPageSizeChange: (nextSize: number) => void;
+  onStatusFilterChange: (nextStatus: "all" | TicketStatus) => void;
   onRetry: () => void;
 }
 
@@ -56,8 +60,10 @@ export function TicketHistoryList({
   error,
   page,
   pageSize,
+  statusFilter,
   onPageChange,
   onPageSizeChange,
+  onStatusFilterChange,
   onRetry,
 }: TicketHistoryListProps) {
   const [searchQuery, setSearchQuery] = useState("");
@@ -179,19 +185,37 @@ export function TicketHistoryList({
       ) : !error && items.length === 0 ? (
         <EmptyState
           icon={Inbox}
-          title="No saved tickets yet"
-          description="Analyze a customer support ticket in the workspace and it will be saved here automatically so you can review its result anytime."
+          title={
+            statusFilter !== "all"
+              ? `No ${STATUS_LABELS[statusFilter]} tickets in your history`
+              : "No saved tickets yet"
+          }
+          description={
+            statusFilter !== "all"
+              ? "Try switching the status filter back to All statuses to inspect your saved tickets."
+              : "Analyze a customer support ticket in the workspace and it will be saved here automatically so you can review its result anytime."
+          }
           actions={
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#285779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-2"
-            >
-              <span>Go to Agent Workspace</span>
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            statusFilter !== "all" ? (
+              <button
+                type="button"
+                onClick={() => onStatusFilterChange("all")}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#E4E7EC] bg-white px-4 py-2 text-xs font-semibold text-[#17212B] hover:bg-[#F2F4F7]"
+              >
+                Show all statuses
+              </button>
+            ) : (
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-1.5 rounded-md bg-[#285779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-2"
+              >
+                <span>Go to Agent Workspace</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )
           }
         />
-      ) : items.length > 0 ? (
+      ) : items.length > 0 || statusFilter !== "all" ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E4E7EC] bg-white px-4 py-3">
             <div className="relative">
@@ -210,6 +234,22 @@ export function TicketHistoryList({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) =>
+                  onStatusFilterChange(e.target.value as "all" | TicketStatus)
+                }
+                className="rounded-md border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-xs font-medium text-[#17212B] focus:border-[#285779] focus:outline-none"
+              >
+                <option value="all">All statuses</option>
+                {(Object.keys(STATUS_LABELS) as TicketStatus[]).map((sKey) => (
+                  <option key={sKey} value={sKey}>
+                    {STATUS_LABELS[sKey]}
+                  </option>
+                ))}
+              </select>
+
               <select
                 aria-label="Filter by category"
                 value={topicFilter}
@@ -295,6 +335,9 @@ export function TicketHistoryList({
                           Urgency
                         </th>
                         <th scope="col" className="px-4 py-3">
+                          Status
+                        </th>
+                        <th scope="col" className="px-4 py-3">
                           Priority
                         </th>
                         <th scope="col" className="px-4 py-3">
@@ -341,6 +384,9 @@ export function TicketHistoryList({
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5">
                             <UrgencyBadge urgency={item.urgency} size="sm" />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <StatusBadge status={item.status ?? "open"} size="sm" />
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-xs font-semibold tabular-nums text-[#17212B]">
                             {item.priority_score} / 4
@@ -402,6 +448,7 @@ export function TicketHistoryList({
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <TopicBadge topic={item.topic} size="sm" />
                       <UrgencyBadge urgency={item.urgency} size="sm" />
+                      <StatusBadge status={item.status ?? "open"} size="sm" />
                       {item.used_fallback ? (
                         <span className="inline-flex items-center gap-1 rounded border border-[#FEDF89] bg-[#FFFAEB] px-2 py-0.5 text-xs font-medium text-[#B54708]">
                           Demo Fallback

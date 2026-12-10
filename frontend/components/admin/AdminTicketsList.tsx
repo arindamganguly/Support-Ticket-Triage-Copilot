@@ -56,6 +56,7 @@ export function AdminTicketsList() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const assignedToIdParam = searchParams.get("assigned_to_id") ?? "";
+  const statusParam = searchParams.get("status") ?? "";
 
   const [data, setData] = useState<AdminTicketsListResponse | null>(null);
   const [page, setPage] = useState(1);
@@ -63,7 +64,11 @@ export function AdminTicketsList() {
   const [assignmentFilter, setAssignmentFilter] = useState<AssignmentFilter>(
     assignedToIdParam ? "assigned" : "all"
   );
-  const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>(
+    statusParam && statusParam in STATUS_LABELS
+      ? (statusParam as TicketStatus)
+      : "all"
+  );
   const [urgencyFilter, setUrgencyFilter] = useState<"all" | TicketUrgency>(
     "all"
   );
@@ -82,6 +87,13 @@ export function AdminTicketsList() {
       setPage(1);
     }
   }, [assignedToIdParam]);
+
+  useEffect(() => {
+    if (statusParam && statusParam in STATUS_LABELS) {
+      setStatusFilter(statusParam as TicketStatus);
+      setPage(1);
+    }
+  }, [statusParam]);
 
   const loadTickets = useCallback(async () => {
     setLoading(true);

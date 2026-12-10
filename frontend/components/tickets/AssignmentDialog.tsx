@@ -225,7 +225,7 @@ export function AssignmentDialog({
                   </span>
                   <span className="tabular-nums">
                     {selectedAgent.open_count} open / {selectedAgent.in_progress_count}{" "}
-                    in progress / {selectedAgent.pending_count} pending
+                    in progress / {selectedAgent.waiting_for_customer_count} waiting
                   </span>
                 </div>
               )}

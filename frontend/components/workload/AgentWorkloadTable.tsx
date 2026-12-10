@@ -129,7 +129,7 @@ export function AgentWorkloadTable({
                   <th className="px-4 py-3 text-right">Active Workload</th>
                   <th className="px-4 py-3 text-right">Open</th>
                   <th className="px-4 py-3 text-right">In Progress</th>
-                  <th className="px-4 py-3 text-right">Pending</th>
+                  <th className="px-4 py-3 text-right">Waiting for Customer</th>
                   <th className="px-4 py-3 text-right">Total Assigned</th>
                   <th className="px-5 py-3 text-right">Queue</th>
                 </tr>
@@ -153,7 +153,7 @@ export function AgentWorkloadTable({
                       {agent.in_progress_count}
                     </td>
                     <td className="px-4 py-3.5 text-right text-xs tabular-nums text-[#667085]">
-                      {agent.pending_count}
+                      {agent.waiting_for_customer_count}
                     </td>
                     <td className="px-4 py-3.5 text-right text-xs tabular-nums text-[#667085]">
                       {agent.total_assigned_count}

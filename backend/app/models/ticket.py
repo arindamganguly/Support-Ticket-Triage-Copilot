@@ -17,7 +17,7 @@ class Ticket(Base):
     __tablename__ = "tickets"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('open', 'in_progress', 'pending', 'resolved', 'closed')",
+            "status IN ('open', 'in_progress', 'waiting_for_customer', 'resolved', 'closed')",
             name="tickets_status_check",
         ),
     )
@@ -46,7 +46,7 @@ class Ticket(Base):
     used_fallback: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     fallback_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(
-        String(20),
+        String(32),
         nullable=False,
         default="open",
         index=True,
@@ -71,4 +71,10 @@ class Ticket(Base):
         nullable=False,
         default=_utc_now,
         index=True,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=_utc_now,
+        onupdate=_utc_now,
     )

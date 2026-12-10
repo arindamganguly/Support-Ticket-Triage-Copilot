@@ -15,13 +15,20 @@ import { SampleTicketPicker } from "@/components/sample-ticket-picker";
 import { TicketInput } from "@/components/ticket-input";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { EmptyState, InlineAlert } from "@/components/ui/feedback";
-import { TopicBadge, UrgencyBadge } from "@/components/urgency-badge";
-import { ApiError, fetchAgentWorkload, fetchTicketHistory, triageTicket } from "@/lib/api";
+import { StatusBadge, TopicBadge, UrgencyBadge } from "@/components/urgency-badge";
+import {
+  ApiError,
+  fetchAgentWorkload,
+  fetchTicketHistory,
+  fetchTicketStatusCounts,
+  triageTicket,
+} from "@/lib/api";
 import {
   AgentWorkloadItem,
   SampleTicket,
   TOPIC_LABELS,
   TicketHistoryItem,
+  TicketStatusCountsResponse,
   TicketTopic,
   TicketUrgency,
   TriageResponse,
@@ -52,6 +59,8 @@ export function AgentWorkspace() {
   const [recentTickets, setRecentTickets] = useState<TicketHistoryItem[]>([]);
   const [totalTickets, setTotalTickets] = useState<number | null>(null);
   const [workload, setWorkload] = useState<AgentWorkloadItem | null>(null);
+  const [statusCounts, setStatusCounts] =
+    useState<TicketStatusCountsResponse | null>(null);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
@@ -65,13 +74,15 @@ export function AgentWorkspace() {
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      const [response, workloadRes] = await Promise.all([
+      const [response, workloadRes, countsRes] = await Promise.all([
         fetchTicketHistory(1, 20),
         fetchAgentWorkload(),
+        fetchTicketStatusCounts(),
       ]);
       setRecentTickets(response.items);
       setTotalTickets(response.total);
       setWorkload(workloadRes);
+      setStatusCounts(countsRes);
     } catch (err) {
       setHistoryError(
         err instanceof ApiError
@@ -212,6 +223,37 @@ export function AgentWorkspace() {
           </Link>
         </div>
       </div>
+
+      {statusCounts && (
+        <section
+          aria-label="Assigned ticket status counts"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-5"
+        >
+          {[
+            { label: "Open (Assigned)", value: statusCounts.open },
+            { label: "In Progress", value: statusCounts.in_progress },
+            {
+              label: "Waiting for Customer",
+              value: statusCounts.waiting_for_customer,
+            },
+            { label: "Resolved", value: statusCounts.resolved },
+            { label: "Closed", value: statusCounts.closed },
+          ].map((item) => (
+            <Link
+              key={item.label}
+              href="/agent/my-tickets"
+              className="rounded-lg border border-[#E4E7EC] bg-white px-4 py-3 transition-colors hover:border-[#285779]"
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+                {item.label}
+              </p>
+              <p className="mt-1 text-lg font-semibold tabular-nums text-[#17212B]">
+                {item.value}
+              </p>
+            </Link>
+          ))}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
         <div className="space-y-4 lg:col-span-5">
@@ -415,6 +457,9 @@ export function AgentWorkspace() {
                     Urgency
                   </th>
                   <th scope="col" className="px-4 py-3">
+                    Status
+                  </th>
+                  <th scope="col" className="px-4 py-3">
                     Priority
                   </th>
                   <th scope="col" className="px-4 py-3">
@@ -441,6 +486,9 @@ export function AgentWorkspace() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <UrgencyBadge urgency={item.urgency} size="sm" />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <StatusBadge status={item.status ?? "open"} size="sm" />
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold tabular-nums text-[#17212B]">
                       {item.priority_score} / 4

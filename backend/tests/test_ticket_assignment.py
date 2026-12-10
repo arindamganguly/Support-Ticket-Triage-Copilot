@@ -294,7 +294,7 @@ def test_workload_excludes_terminal_statuses_and_failed_tx_rolls_back():
     # Set distinct statuses directly in DB to verify terminal status exclusion
     with session_factory() as db:
         db.get(Ticket, t_in_prog).status = "in_progress"
-        db.get(Ticket, t_pending).status = "pending"
+        db.get(Ticket, t_pending).status = "waiting_for_customer"
         db.get(Ticket, t_resolved).status = "resolved"
         db.get(Ticket, t_closed).status = "closed"
         db.commit()
@@ -308,7 +308,7 @@ def test_workload_excludes_terminal_statuses_and_failed_tx_rolls_back():
     assert wl_items[0]["active_ticket_count"] == 3
     assert wl_items[0]["open_count"] == 1
     assert wl_items[0]["in_progress_count"] == 1
-    assert wl_items[0]["pending_count"] == 1
+    assert wl_items[0]["waiting_for_customer_count"] == 1
     assert wl_items[0]["total_assigned_count"] == 5
 
     # Closed / resolved tickets cannot be reassigned

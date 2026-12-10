@@ -18,12 +18,13 @@ import {
   TopicBadge,
   UrgencyBadge,
 } from "@/components/urgency-badge";
-import { ApiError, fetchAgentTickets, fetchAgentWorkload } from "@/lib/api";
+import { ApiError, fetchAgentTickets, fetchAgentWorkload, fetchTicketStatusCounts } from "@/lib/api";
 import {
   AgentTicketsListResponse,
   AgentWorkloadItem,
   STATUS_LABELS,
   TicketStatus,
+  TicketStatusCountsResponse,
   TicketUrgency,
   URGENCY_LABELS,
 } from "@/lib/types";
@@ -41,6 +42,7 @@ function formatDate(isoString: string | null): string {
 export function MyTicketsQueue() {
   const [data, setData] = useState<AgentTicketsListResponse | null>(null);
   const [workload, setWorkload] = useState<AgentWorkloadItem | null>(null);
+  const [statusCounts, setStatusCounts] = useState<TicketStatusCountsResponse | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
@@ -56,16 +58,18 @@ export function MyTicketsQueue() {
     setLoading(true);
     setError(null);
     try {
-      const [ticketsRes, workloadRes] = await Promise.all([
+      const [ticketsRes, workloadRes, countsRes] = await Promise.all([
         fetchAgentTickets(page, pageSize, {
           status: statusFilter,
           urgency: urgencyFilter,
           search: searchQuery,
         }),
         fetchAgentWorkload(),
+        fetchTicketStatusCounts(),
       ]);
       setData(ticketsRes);
       setWorkload(workloadRes);
+      setStatusCounts(countsRes);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -114,22 +118,36 @@ export function MyTicketsQueue() {
         </button>
       </div>
 
-      {workload && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {(workload || statusCounts) && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           <WorkloadMetric
             label="Active Workload"
-            value={workload.active_ticket_count}
+            value={workload?.active_ticket_count ?? 0}
             highlight
           />
-          <WorkloadMetric label="Open" value={workload.open_count} />
+          <WorkloadMetric
+            label="Open"
+            value={statusCounts?.open ?? workload?.open_count ?? 0}
+          />
           <WorkloadMetric
             label="In Progress"
-            value={workload.in_progress_count}
+            value={statusCounts?.in_progress ?? workload?.in_progress_count ?? 0}
           />
-          <WorkloadMetric label="Pending" value={workload.pending_count} />
           <WorkloadMetric
-            label="Total Assigned"
-            value={workload.total_assigned_count}
+            label="Waiting for Customer"
+            value={
+              statusCounts?.waiting_for_customer ??
+              workload?.waiting_for_customer_count ??
+              0
+            }
+          />
+          <WorkloadMetric
+            label="Resolved"
+            value={statusCounts?.resolved ?? 0}
+          />
+          <WorkloadMetric
+            label="Closed"
+            value={statusCounts?.closed ?? 0}
           />
         </div>
       )}

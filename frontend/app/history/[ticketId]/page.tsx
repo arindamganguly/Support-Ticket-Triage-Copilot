@@ -13,6 +13,7 @@ import {
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ReplyEditor } from "@/components/reply-editor";
+import { TicketLifecyclePanel } from "@/components/tickets/TicketLifecyclePanel";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { ApiError, fetchTicketById } from "@/lib/api";
 import { TicketDetailResponse } from "@/lib/types";
@@ -159,29 +160,47 @@ function TicketDetailContent() {
         </div>
       ) : ticket ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          <section
-            aria-labelledby="saved-ticket-text-heading"
-            className="rounded-lg border border-[#E4E7EC] bg-white p-5 lg:col-span-5"
-          >
-            <div className="flex items-center gap-2">
-              <FileText
-                className="h-4 w-4 text-[#285779]"
-                aria-hidden="true"
-              />
-              <h1
-                id="saved-ticket-text-heading"
-                className="text-base font-semibold text-[#17212B]"
-              >
-                Original Customer Ticket
-              </h1>
-            </div>
-            <p className="mt-1 text-xs text-[#667085]">
-              Stored verbatim when this ticket was analyzed.
-            </p>
-            <div className="mt-4 whitespace-pre-wrap rounded-md border border-[#E4E7EC] bg-[#F7F8FA] p-4 text-sm leading-relaxed text-[#17212B]">
-              {ticket.ticket_text}
-            </div>
-          </section>
+          <div className="space-y-6 lg:col-span-5">
+            <section
+              aria-labelledby="saved-ticket-text-heading"
+              className="rounded-lg border border-[#E4E7EC] bg-white p-5"
+            >
+              <div className="flex items-center gap-2">
+                <FileText
+                  className="h-4 w-4 text-[#285779]"
+                  aria-hidden="true"
+                />
+                <h1
+                  id="saved-ticket-text-heading"
+                  className="text-base font-semibold text-[#17212B]"
+                >
+                  Original Customer Ticket
+                </h1>
+              </div>
+              <p className="mt-1 text-xs text-[#667085]">
+                Stored verbatim when this ticket was analyzed.
+              </p>
+              <div className="mt-4 whitespace-pre-wrap rounded-md border border-[#E4E7EC] bg-[#F7F8FA] p-4 text-sm leading-relaxed text-[#17212B]">
+                {ticket.ticket_text}
+              </div>
+            </section>
+
+            <TicketLifecyclePanel
+              ticketId={ticket.ticket_id}
+              onStatusUpdated={(updated) => {
+                setTicket((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        status: updated.status,
+                        updated_at: updated.updated_at,
+                        allowed_next_statuses: updated.allowed_next_statuses,
+                      }
+                    : prev
+                );
+              }}
+            />
+          </div>
 
           <div className="space-y-6 lg:col-span-7">
             <TriageResultCard result={ticket} showHistoryLink={false} />

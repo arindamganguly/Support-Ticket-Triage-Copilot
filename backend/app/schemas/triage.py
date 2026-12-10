@@ -28,21 +28,62 @@ class TicketStatus(str, Enum):
 
     OPEN = "open"
     IN_PROGRESS = "in_progress"
-    PENDING = "pending"
+    WAITING_FOR_CUSTOMER = "waiting_for_customer"
     RESOLVED = "resolved"
     CLOSED = "closed"
+
+    @classmethod
+    def _missing_(cls, value: object) -> "TicketStatus | None":
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            for member in cls:
+                if member.value == normalized:
+                    return member
+        return None
 
 
 ACTIVE_TICKET_STATUSES = {
     TicketStatus.OPEN.value,
     TicketStatus.IN_PROGRESS.value,
-    TicketStatus.PENDING.value,
+    TicketStatus.WAITING_FOR_CUSTOMER.value,
 }
 
 TERMINAL_TICKET_STATUSES = {
     TicketStatus.RESOLVED.value,
     TicketStatus.CLOSED.value,
 }
+
+ALLOWED_STATUS_TRANSITIONS: dict[TicketStatus, tuple[TicketStatus, ...]] = {
+    TicketStatus.OPEN: (
+        TicketStatus.IN_PROGRESS,
+        TicketStatus.CLOSED,
+    ),
+    TicketStatus.IN_PROGRESS: (
+        TicketStatus.WAITING_FOR_CUSTOMER,
+        TicketStatus.RESOLVED,
+        TicketStatus.OPEN,
+    ),
+    TicketStatus.WAITING_FOR_CUSTOMER: (
+        TicketStatus.IN_PROGRESS,
+        TicketStatus.RESOLVED,
+        TicketStatus.OPEN,
+    ),
+    TicketStatus.RESOLVED: (
+        TicketStatus.CLOSED,
+        TicketStatus.IN_PROGRESS,
+    ),
+    TicketStatus.CLOSED: (TicketStatus.OPEN,),
+}
+
+
+def get_allowed_next_statuses(current_status: TicketStatus | str) -> list[TicketStatus]:
+    """Return allowed target statuses for a given current ticket status."""
+    parsed = (
+        current_status
+        if isinstance(current_status, TicketStatus)
+        else TicketStatus(current_status)
+    )
+    return list(ALLOWED_STATUS_TRANSITIONS.get(parsed, ()))
 
 
 URGENCY_TO_PRIORITY_SCORE: dict[TicketUrgency, int] = {
