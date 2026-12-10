@@ -9,7 +9,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { TicketDetailResponse, TriageResponse } from "@/lib/types";
-import { TopicBadge, UrgencyBadge } from "./urgency-badge";
+import { StatusBadge, TopicBadge, UrgencyBadge } from "./urgency-badge";
 
 interface TriageResultCardProps {
   result: TriageResponse | TicketDetailResponse;
@@ -34,22 +34,22 @@ export function TriageResultCard({
   return (
     <section
       aria-labelledby="triage-result-heading"
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+      className="rounded-lg border border-[#E4E7EC] bg-white p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2
             id="triage-result-heading"
-            className="text-base font-semibold text-slate-900"
+            className="text-base font-semibold text-[#17212B]"
           >
             Triage Result
           </h2>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="font-mono text-[11px] font-medium text-slate-600">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#667085]">
+            <span className="font-mono text-[11px] font-medium text-[#17212B]">
               ID: {result.ticket_id}
             </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1">
+            <span aria-hidden="true">/</span>
+            <span className="inline-flex items-center gap-1 tabular-nums">
               <Clock className="h-3 w-3" aria-hidden="true" />
               <span>{formatTimestamp(result.created_at)}</span>
             </span>
@@ -60,14 +60,14 @@ export function TriageResultCard({
           {showHistoryLink && (
             <Link
               href={`/history/${encodeURIComponent(result.ticket_id)}`}
-              className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              className="inline-flex items-center gap-1 rounded border border-[#C5D7E5] bg-[#EEF4F8] px-2.5 py-1 text-xs font-medium text-[#1F4661] hover:bg-[#dce8f0] focus:outline-none focus:ring-2 focus:ring-[#285779]"
             >
               <span>Saved in History</span>
               <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
             </Link>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs text-slate-600">
-            <Cpu className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+          <span className="inline-flex items-center gap-1.5 rounded border border-[#E4E7EC] bg-[#F7F8FA] px-2.5 py-1 text-xs text-[#667085]">
+            <Cpu className="h-3.5 w-3.5 text-[#667085]" aria-hidden="true" />
             <span>
               {result.used_fallback
                 ? "Demo Fallback"
@@ -118,63 +118,80 @@ export function TriageResultCard({
       )}
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-            Predicted Topic
+        <div className="rounded-md border border-[#E4E7EC] bg-[#F7F8FA] p-3">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#667085]">
+            Category
           </p>
           <div className="mt-2">
             <TopicBadge topic={result.topic} />
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+        <div className="rounded-md border border-[#E4E7EC] bg-[#F7F8FA] p-3">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#667085]">
             Urgency &amp; Priority
           </p>
           <div className="mt-2 flex items-center gap-2">
             <UrgencyBadge urgency={result.urgency} />
-            <span className="text-xs font-semibold tabular-nums text-slate-700">
+            <span className="text-xs font-semibold tabular-nums text-[#17212B]">
               Score {result.priority_score} / 4
             </span>
           </div>
         </div>
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+        <div className="rounded-md border border-[#E4E7EC] bg-[#F7F8FA] p-3">
+          <p className="text-[11px] font-medium uppercase tracking-wide text-[#667085]">
             Confidence
           </p>
-          <p className="mt-1.5 text-lg font-semibold tabular-nums text-slate-900">
+          <p className="mt-1.5 text-lg font-semibold tabular-nums text-[#17212B]">
             {confidencePct}%
           </p>
-          <p className="text-[11px] text-slate-500">
-            Model estimate (not a calibrated probability)
+          <p className="text-[11px] text-[#667085]">
+            Model estimate (not calibrated)
           </p>
         </div>
       </div>
 
+      {"status" in result && (result.status || result.assigned_agent !== undefined) && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="font-medium text-[#667085]">Status:</span>
+            {result.status && <StatusBadge status={result.status} size="sm" />}
+          </div>
+          <div className="text-[#667085]">
+            <span>Assigned Agent: </span>
+            <strong className="font-semibold text-[#17212B]">
+              {result.assigned_agent
+                ? `${result.assigned_agent.name} (${result.assigned_agent.email})`
+                : "Not assigned"}
+            </strong>
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 space-y-3">
-        <div className="rounded-lg border border-slate-200 p-3.5">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="rounded-md border border-[#E4E7EC] p-3.5">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#667085]">
             <CheckCircle2
-              className="h-3.5 w-3.5 text-blue-600"
+              className="h-3.5 w-3.5 text-[#285779]"
               aria-hidden="true"
             />
-            <span>Classification Reasoning</span>
+            <span>Summary &amp; Reasoning</span>
           </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#17212B]">
             {result.reason}
           </p>
         </div>
 
-        <div className="rounded-lg border border-slate-200 p-3.5">
-          <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <div className="rounded-md border border-[#E4E7EC] p-3.5">
+          <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[#667085]">
             <AlertTriangle
-              className="h-3.5 w-3.5 text-amber-600"
+              className="h-3.5 w-3.5 text-[#B54708]"
               aria-hidden="true"
             />
             <span>Suggested Next Step</span>
           </h3>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+          <p className="mt-1.5 text-sm leading-relaxed text-[#17212B]">
             {result.suggested_next_step}
           </p>
         </div>

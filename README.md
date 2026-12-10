@@ -144,8 +144,11 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `POST` | `/api/v1/auth/logout` | Cookie + CSRF | Clear authentication and CSRF cookies |
 | `GET` | `/api/v1/auth/me` | Required (Active & Verified) | Return the current authenticated, verified user (`role` and `is_active` included) |
 | `POST` | `/api/v1/triage` | Required (Active & Verified) | Analyze a ticket, save it for the current user, and return `ticket_id` + `created_at` |
-| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Active & Verified) | List saved tickets owned by the current user, newest first |
-| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Owner or Admin) | Retrieve a saved ticket owned by the user, or any ticket for an Admin (`403` otherwise) |
+| `GET` | `/api/v1/tickets?page=1&page_size=10` | Required (Active & Verified) | List saved tickets owned by the current user, with optional `status` filter |
+| `GET` | `/api/v1/tickets/status-counts` | Required (Active & Verified) | Return scoped ticket counts across `open`, `in_progress`, `waiting_for_customer`, `resolved`, and `closed` |
+| `GET` | `/api/v1/tickets/{ticket_id}` | Required (Authorized) | Retrieve a saved ticket (`Admin`, assigned `Agent`, or unassigned creator; `403` otherwise) |
+| `GET` | `/api/v1/tickets/{ticket_id}/status-history` | Required (Authorized) | Return chronological `ticket_status_history` timeline and permitted next statuses |
+| `PATCH` | `/api/v1/tickets/{ticket_id}/status` | Required (Admin or Assigned Agent) | Validate transition (`open`, `in_progress`, `waiting_for_customer`, `resolved`, `closed`) and persist atomic history |
 | `GET` | `/api/v1/tickets/samples` | Required (Active & Verified) | Return the 30 synthetic sample tickets and expected labels |
 | `GET` | `/api/v1/evaluation/results` | Required (Active & Verified) | Return the latest evaluation summary or compute on request |
 | `POST` | `/api/v1/evaluation/run` | Required (Active & Verified) | Run evaluation against the 30 labeled synthetic tickets |
@@ -153,7 +156,13 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `GET` | `/api/v1/admin/users?page=1&page_size=10` | Required (Admin) | List registered accounts with role, verification, and status (`password_hash` omitted) |
 | `PATCH` | `/api/v1/admin/users/{user_id}/role` | Required (Admin + CSRF) | Promote/demote user role (`admin` \| `agent`); blocks demoting the last active Admin |
 | `PATCH` | `/api/v1/admin/users/{user_id}/status` | Required (Admin + CSRF) | Activate/disable a user; blocks self-disable and disabling the last active Admin |
-| `GET` | `/api/v1/admin/tickets?page=1&page_size=10` | Required (Admin) | List all triaged tickets across all users with owner metadata |
+| `GET` | `/api/v1/admin/tickets?page=1&page_size=10` | Required (Admin) | List tickets across users with `assignment=all\|assigned\|unassigned`, `status`, `urgency`, `assigned_to_id`, and `search` filters |
+| `POST` | `/api/v1/admin/tickets/{ticket_id}/assign` | Required (Admin + CSRF) | Atomically assign or reassign an eligible ticket to an active verified Agent and record `ticket_assignment_history` |
+| `POST` | `/api/v1/admin/tickets/{ticket_id}/reassign` | Required (Admin + CSRF) | Reassign an open ticket to another active verified Agent (`409 Conflict` if stale concurrency or terminal status) |
+| `GET` | `/api/v1/admin/tickets/{ticket_id}/assignments` | Required (Admin) | List assignment history transitions (`from_agent`, `to_agent`, `changed_by`, `changed_at`) |
+| `GET` | `/api/v1/admin/agents/workload` | Required (Admin) | Return active verified Agents with SQL-aggregated active workload counts (excluding `resolved`/`closed`) |
+| `GET` | `/api/v1/agent/tickets?page=1&page_size=10` | Required (Active & Verified) | List tickets assigned to the signed-in user with `status`, `urgency`, and `search` filters |
+| `GET` | `/api/v1/agent/workload` | Required (Active & Verified) | Return the signed-in user's assigned workload counts |
 
 ---
 

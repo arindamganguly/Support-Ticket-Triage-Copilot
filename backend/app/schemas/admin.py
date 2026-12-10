@@ -3,7 +3,8 @@ from datetime import datetime
 from pydantic import BaseModel, field_validator
 
 from app.schemas.auth import UserRole
-from app.schemas.triage import TicketTopic, TicketUrgency
+from app.schemas.ticket import AssignedAgentSummary
+from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
 
 
 class AdminOverviewResponse(BaseModel):
@@ -73,6 +74,7 @@ class AdminTicketItem(BaseModel):
     ticket_preview: str
     topic: TicketTopic
     urgency: TicketUrgency
+    status: TicketStatus = TicketStatus.OPEN
     priority_score: int
     confidence: float
     human_review_required: bool
@@ -82,6 +84,9 @@ class AdminTicketItem(BaseModel):
     owner_id: str | None = None
     owner_name: str | None = None
     owner_email: str | None = None
+    assigned_to_id: str | None = None
+    assigned_agent: AssignedAgentSummary | None = None
+    assigned_at: datetime | None = None
 
 
 class AdminTicketsListResponse(BaseModel):

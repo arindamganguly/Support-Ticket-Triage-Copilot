@@ -1,7 +1,7 @@
 from datetime import datetime
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from app.schemas.triage import TicketTopic, TicketUrgency
+from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
 
 
 class SampleTicket(BaseModel):
@@ -22,6 +22,76 @@ class SampleTicketsResponse(BaseModel):
     dataset_note: str
 
 
+class AssignedAgentSummary(BaseModel):
+    """Minimal safe summary of a user assigned to or auditing a ticket."""
+
+    id: str
+    name: str
+    email: str
+
+
+class StatusHistoryActorSummary(BaseModel):
+    """Safe user summary shown for status change timeline entries."""
+
+    id: str
+    name: str
+    email: str
+    role: str
+
+
+class TicketStatusHistoryItem(BaseModel):
+    """Single chronological ticket status change entry."""
+
+    id: str
+    ticket_id: str
+    old_status: TicketStatus | None = None
+    new_status: TicketStatus
+    changed_by: StatusHistoryActorSummary
+    note: str | None = None
+    created_at: datetime
+
+
+class TicketStatusHistoryResponse(BaseModel):
+    """Authorized status timeline and allowed actions for a ticket."""
+
+    ticket_id: str
+    current_status: TicketStatus
+    allowed_next_statuses: list[TicketStatus]
+    can_update_status: bool
+    items: list[TicketStatusHistoryItem]
+
+
+class UpdateTicketStatusRequest(BaseModel):
+    """Request payload for updating a ticket's lifecycle status."""
+
+    new_status: TicketStatus
+    note: str | None = Field(default=None, max_length=1000)
+    expected_status: TicketStatus | None = None
+
+
+class UpdateTicketStatusResponse(BaseModel):
+    """Response returned after a validated, atomic status change."""
+
+    message: str
+    ticket_id: str
+    status: TicketStatus
+    updated_at: datetime
+    allowed_next_statuses: list[TicketStatus]
+    history_entry: TicketStatusHistoryItem
+
+
+class TicketStatusCountsResponse(BaseModel):
+    """Permission-scoped ticket counts grouped by lifecycle status."""
+
+    open: int
+    in_progress: int
+    waiting_for_customer: int
+    resolved: int
+    closed: int
+    total: int
+    scope: str
+
+
 class TicketHistoryItem(BaseModel):
     """Compact summary of a saved ticket record for paginated history lists."""
 
@@ -29,12 +99,15 @@ class TicketHistoryItem(BaseModel):
     ticket_preview: str
     topic: TicketTopic
     urgency: TicketUrgency
+    status: TicketStatus = TicketStatus.OPEN
     priority_score: int
     confidence: float
     human_review_required: bool
     provider: str
     used_fallback: bool
     created_at: datetime
+    assigned_agent: AssignedAgentSummary | None = None
+    assigned_at: datetime | None = None
 
 
 class TicketHistoryListResponse(BaseModel):
@@ -54,6 +127,7 @@ class TicketDetailResponse(BaseModel):
     ticket_text: str
     topic: TicketTopic
     urgency: TicketUrgency
+    status: TicketStatus = TicketStatus.OPEN
     priority_score: int
     confidence: float
     reason: str
@@ -64,3 +138,8 @@ class TicketDetailResponse(BaseModel):
     used_fallback: bool
     fallback_reason: str | None = None
     created_at: datetime
+    updated_at: datetime
+    assigned_agent: AssignedAgentSummary | None = None
+    assigned_at: datetime | None = None
+    can_update_status: bool = False
+    allowed_next_statuses: list[TicketStatus] = []

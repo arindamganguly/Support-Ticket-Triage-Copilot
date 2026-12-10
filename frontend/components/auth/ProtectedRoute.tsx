@@ -49,13 +49,13 @@ export function ProtectedRoute({
   if (status !== "authenticated" || !user || !user.is_active || !user.is_verified) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-5 text-center shadow-xs">
+        <div className="rounded-lg border border-[#E4E7EC] bg-white px-6 py-5 text-center">
           <Loader2
-            className="mx-auto h-6 w-6 animate-spin text-blue-600"
+            className="mx-auto h-6 w-6 animate-spin text-[#285779]"
             aria-hidden="true"
           />
-          <p className="mt-2 text-sm text-slate-600">
-            Redirecting to sign in…
+          <p className="mt-2 text-sm text-[#667085]">
+            Redirecting to sign in...
           </p>
         </div>
       </div>
@@ -65,24 +65,26 @@ export function ProtectedRoute({
   if (!isRoleAllowed) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center px-4">
-        <div className="max-w-md rounded-xl border border-red-200 bg-white p-6 text-center shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-red-600">
-            403 • Access Denied
+        <div className="max-w-md rounded-lg border border-[#FECDCA] bg-white p-6 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#B42318]">
+            403 Access Denied
           </p>
-          <h2 className="mt-2 text-lg font-semibold text-slate-900">
+          <h2 className="mt-2 text-lg font-semibold text-[#17212B]">
             Administrator permission required
           </h2>
-          <p className="mt-2 text-sm text-slate-600">
-            Your account has the <span className="font-medium">{user.role}</span>{" "}
+          <p className="mt-2 text-sm text-[#667085]">
+            Your account has the <span className="font-medium text-[#17212B]">{user.role}</span>{" "}
             role and cannot access this page.
           </p>
           <div className="mt-5">
             <button
               type="button"
-              onClick={() => router.replace(user.role === "admin" ? "/admin" : "/")}
-              className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              onClick={() =>
+                router.replace(user.role === "admin" ? "/admin" : "/dashboard")
+              }
+              className="inline-flex items-center justify-center rounded-md bg-[#285779] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779]"
             >
-              Return to Triage Workspace
+              Return to workspace
             </button>
           </div>
         </div>

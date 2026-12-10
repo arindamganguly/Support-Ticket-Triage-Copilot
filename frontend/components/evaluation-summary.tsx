@@ -403,13 +403,13 @@ export function EvaluationSummary({
                       <td className="max-w-xs px-4 py-3.5 text-xs text-slate-600">
                         <div className="flex flex-wrap gap-1.5">
                           {row.human_review_required && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800">
-                              <ShieldAlert className="h-3 w-3" />
+                            <span className="inline-flex items-center gap-1 rounded border border-[#FECDCA] bg-[#FEF3F2] px-2 py-0.5 text-[11px] font-medium text-[#B42318]">
+                              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
                               Review
                             </span>
                           )}
                           {row.used_fallback && (
-                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                            <span className="inline-flex items-center rounded border border-[#FEDF89] bg-[#FFFAEB] px-2 py-0.5 text-[11px] font-medium text-[#B54708]">
                               Fallback
                             </span>
                           )}

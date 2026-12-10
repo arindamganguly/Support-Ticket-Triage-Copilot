@@ -34,7 +34,7 @@ export function LoginForm() {
 
   useEffect(() => {
     if (status === "authenticated" && user?.is_verified) {
-      router.replace(user.role === "admin" ? "/admin" : "/");
+      router.replace(user.role === "admin" ? "/admin" : "/dashboard");
     }
   }, [status, user, router]);
 
@@ -62,7 +62,7 @@ export function LoginForm() {
         password,
       });
       setAuthenticatedUser(response.user);
-      router.replace(response.user.role === "admin" ? "/admin" : "/");
+      router.replace(response.user.role === "admin" ? "/admin" : "/dashboard");
     } catch (err) {
       // Preserve the email on failed login, but never preserve the password.
       setPassword("");
@@ -81,24 +81,24 @@ export function LoginForm() {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+      <div className="rounded-lg border border-[#E4E7EC] bg-white p-6 sm:p-8">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Sign in to Support Ticket Triage Copilot
+          <h1 className="text-xl font-semibold tracking-tight text-[#17212B]">
+            Sign in to your workspace
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Enter your credentials to access your triage workspace and saved
-            ticket history.
+          <p className="mt-1 text-sm text-[#667085]">
+            Enter your verified email and password to access ticket triage and
+            saved history.
           </p>
         </div>
 
         {(justRegistered || justVerified) && !error && (
           <div
             role="status"
-            className="mt-4 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900"
+            className="mt-4 flex items-start gap-2.5 rounded-md border border-[#ABEFC6] bg-[#ECFDF3] p-3 text-xs text-[#067647]"
           >
             <CheckCircle2
-              className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#067647]"
               aria-hidden="true"
             />
             <span>
@@ -112,11 +112,11 @@ export function LoginForm() {
         {error && (
           <div
             role="alert"
-            className="mt-4 space-y-2 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900"
+            className="mt-4 space-y-2 rounded-md border border-[#FECDCA] bg-[#FEF3F2] p-3 text-xs text-[#B42318]"
           >
             <div className="flex items-start gap-2.5">
               <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-rose-700"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#B42318]"
                 aria-hidden="true"
               />
               <span>{error}</span>
@@ -125,9 +125,9 @@ export function LoginForm() {
               <div className="pl-6">
                 <Link
                   href={`/verify-email?email=${encodeURIComponent(needsVerificationEmail)}&from=login`}
-                  className="inline-flex items-center font-semibold text-blue-700 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-600 rounded"
+                  className="inline-flex items-center rounded font-semibold text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
                 >
-                  Verify your email and resend code →
+                  Verify your email and resend code
                 </Link>
               </div>
             )}
@@ -138,7 +138,7 @@ export function LoginForm() {
           <div>
             <label
               htmlFor="login-email"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#17212B]"
             >
               Email address
             </label>
@@ -150,15 +150,15 @@ export function LoginForm() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="alex@example.com"
-              className="mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              placeholder="agent@company.com"
+              className="mt-1.5 block w-full rounded-md border border-[#E4E7EC] bg-white px-3.5 py-2 text-sm text-[#17212B] placeholder:text-[#667085] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
             />
           </div>
 
           <div>
             <label
               htmlFor="login-password"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#17212B]"
             >
               Password
             </label>
@@ -172,13 +172,13 @@ export function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3.5 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                className="block w-full rounded-md border border-[#E4E7EC] bg-white py-2 pl-3.5 pr-10 text-sm text-[#17212B] placeholder:text-[#667085] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#667085] hover:text-[#17212B] focus:outline-none focus:ring-2 focus:ring-[#285779]"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -192,12 +192,12 @@ export function LoginForm() {
           <button
             type="submit"
             disabled={submitting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-[#285779] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Signing in…</span>
+                <span>Signing in...</span>
               </>
             ) : (
               <>
@@ -208,11 +208,11 @@ export function LoginForm() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs text-slate-600">
+        <p className="mt-5 text-center text-xs text-[#667085]">
           Need an account?{" "}
           <Link
             href="/register"
-            className="font-semibold text-blue-600 hover:text-blue-700 hover:underline focus:outline-none focus:ring-2 focus:ring-blue-600 rounded"
+            className="rounded font-semibold text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
           >
             Create an account
           </Link>
