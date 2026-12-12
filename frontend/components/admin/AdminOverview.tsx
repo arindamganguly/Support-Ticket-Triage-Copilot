@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  AlertOctagon,
+  AlertTriangle,
   ArrowRight,
   CheckCircle2,
+  Clock,
   Inbox,
   Loader2,
   RefreshCw,
@@ -16,13 +19,25 @@ import {
 } from "lucide-react";
 import { InlineAlert } from "@/components/ui/feedback";
 import { AgentWorkloadTable } from "@/components/workload/AgentWorkloadTable";
-import { ApiError, fetchAdminOverview, fetchTicketStatusCounts } from "@/lib/api";
-import { AdminOverviewResponse, TicketStatusCountsResponse } from "@/lib/types";
+import {
+  ApiError,
+  fetchAdminOverview,
+  fetchAdminSlaSummary,
+  fetchTicketStatusCounts,
+} from "@/lib/api";
+import {
+  AdminOverviewResponse,
+  AdminSLASummaryResponse,
+  TicketStatusCountsResponse,
+} from "@/lib/types";
 
 export function AdminOverview() {
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [statusCounts, setStatusCounts] =
     useState<TicketStatusCountsResponse | null>(null);
+  const [slaSummary, setSlaSummary] = useState<AdminSLASummaryResponse | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,12 +45,14 @@ export function AdminOverview() {
     setLoading(true);
     setError(null);
     try {
-      const [overviewData, countsData] = await Promise.all([
+      const [overviewData, countsData, slaData] = await Promise.all([
         fetchAdminOverview(),
         fetchTicketStatusCounts(),
+        fetchAdminSlaSummary(),
       ]);
       setOverview(overviewData);
       setStatusCounts(countsData);
+      setSlaSummary(slaData);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -223,6 +240,89 @@ export function AdminOverview() {
                 </p>
               </Link>
             ))}
+          </div>
+        </section>
+      )}
+
+      {slaSummary && (
+        <section
+          aria-labelledby="admin-sla-summary-heading"
+          className="rounded-lg border border-[#E4E7EC] bg-white p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="admin-sla-summary-heading"
+                className="text-sm font-semibold text-[#17212B]"
+              >
+                SLA Compliance Overview
+              </h2>
+              <p className="mt-0.5 text-xs text-[#667085]">
+                Live SLA counts computed from PostgreSQL across{" "}
+                {slaSummary.active_evaluated_tickets} non-closed active ticket
+                {slaSummary.active_evaluated_tickets === 1 ? "" : "s"}.
+              </p>
+            </div>
+            <Link
+              href="/admin/sla-settings"
+              className="text-xs font-semibold text-[#285779] hover:text-[#1F4661] hover:underline"
+            >
+              Configure SLA Policies
+            </Link>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-md border border-[#FEDF89] bg-[#FFFAEB] px-4 py-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#B54708]">
+                <span>At Risk (Active)</span>
+                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[#17212B]">
+                {slaSummary.at_risk_tickets}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#667085]">
+                Active tickets approaching SLA deadline
+              </p>
+            </div>
+
+            <div className="rounded-md border border-[#FECDCA] bg-[#FEF3F2] px-4 py-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#B42318]">
+                <span>First Response Breaches</span>
+                <AlertOctagon className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[#17212B]">
+                {slaSummary.first_response_breaches}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#667085]">
+                Missed initial customer response target
+              </p>
+            </div>
+
+            <div className="rounded-md border border-[#FECDCA] bg-[#FEF3F2] px-4 py-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#B42318]">
+                <span>Resolution Breaches</span>
+                <Clock className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[#17212B]">
+                {slaSummary.resolution_breaches}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#667085]">
+                Exceeded full resolution target
+              </p>
+            </div>
+
+            <div className="rounded-md border border-[#ABEFC6] bg-[#ECFDF3] px-4 py-3">
+              <div className="flex items-center justify-between text-xs font-semibold text-[#067647]">
+                <span>Meeting Both SLAs</span>
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-[#17212B]">
+                {slaSummary.meeting_both_slas}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#667085]">
+                On track or met on response and resolution
+              </p>
+            </div>
           </div>
         </section>
       )}

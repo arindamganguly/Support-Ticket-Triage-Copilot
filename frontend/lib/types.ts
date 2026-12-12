@@ -116,6 +116,9 @@ export interface TriageResponse {
   fallback_reason: string | null;
 }
 
+export type SLAState = "on_track" | "at_risk" | "met" | "breached";
+export type SLATargetType = "FIRST_RESPONSE" | "RESOLUTION";
+
 export interface TicketHistoryItem {
   ticket_id: string;
   ticket_preview: string;
@@ -130,6 +133,11 @@ export interface TicketHistoryItem {
   created_at: string;
   assigned_agent?: AssignedAgentSummary | null;
   assigned_at?: string | null;
+  first_response_due_at?: string | null;
+  resolution_due_at?: string | null;
+  first_responded_at?: string | null;
+  first_response_sla_state?: SLAState | null;
+  resolution_sla_state?: SLAState | null;
 }
 
 export interface TicketHistoryListResponse {
@@ -192,6 +200,13 @@ export interface TicketDetailResponse extends TriageResponse {
   assigned_at?: string | null;
   can_update_status?: boolean;
   allowed_next_statuses?: TicketStatus[];
+  first_response_due_at?: string | null;
+  resolution_due_at?: string | null;
+  first_responded_at?: string | null;
+  resolved_at?: string | null;
+  first_response_sla_state?: SLAState | null;
+  resolution_sla_state?: SLAState | null;
+  can_record_first_response?: boolean;
 }
 
 export interface SampleTicket {
@@ -321,6 +336,11 @@ export interface AdminTicketItem {
   assigned_to_id: string | null;
   assigned_agent: AssignedAgentSummary | null;
   assigned_at: string | null;
+  first_response_due_at?: string | null;
+  resolution_due_at?: string | null;
+  first_responded_at?: string | null;
+  first_response_sla_state?: SLAState | null;
+  resolution_sla_state?: SLAState | null;
 }
 
 export interface AdminTicketsListResponse {
@@ -379,6 +399,11 @@ export interface AgentTicketItem {
   used_fallback: boolean;
   created_at: string;
   assigned_at: string | null;
+  first_response_due_at?: string | null;
+  resolution_due_at?: string | null;
+  first_responded_at?: string | null;
+  first_response_sla_state?: SLAState | null;
+  resolution_sla_state?: SLAState | null;
 }
 
 export interface AgentTicketsListResponse {
@@ -387,4 +412,112 @@ export interface AgentTicketsListResponse {
   page: number;
   page_size: number;
   total_pages: number;
+}
+
+export interface SLAPolicyItem {
+  id: string;
+  urgency: TicketUrgency;
+  first_response_minutes: number;
+  resolution_minutes: number;
+  warning_threshold_percent: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SLAPoliciesListResponse {
+  items: SLAPolicyItem[];
+}
+
+export interface UpdateSLAPolicyRequest {
+  first_response_minutes: number;
+  resolution_minutes: number;
+  warning_threshold_percent: number;
+  is_active: boolean;
+}
+
+export interface SLATargetStatus {
+  target_type: SLATargetType;
+  due_at: string | null;
+  completed_at: string | null;
+  state: SLAState;
+  minutes_remaining: number | null;
+  warning_threshold_percent: number;
+  is_active: boolean;
+}
+
+export interface TicketSLAEventItem {
+  id: string;
+  ticket_id: string;
+  event_type: string;
+  target_type: SLATargetType;
+  old_state: string | null;
+  new_state: string;
+  occurred_at: string;
+  details: string | null;
+}
+
+export interface TicketSLAOverviewResponse {
+  ticket_id: string;
+  urgency: TicketUrgency;
+  ticket_status: TicketStatus;
+  can_record_first_response: boolean;
+  first_response: SLATargetStatus;
+  resolution: SLATargetStatus;
+  events: TicketSLAEventItem[];
+}
+
+export interface RecordFirstResponseResult {
+  message: string;
+  recorded: boolean;
+  ticket_id: string;
+  first_responded_at: string;
+  first_response_sla_state: SLAState;
+  event: TicketSLAEventItem | null;
+}
+
+export interface AdminSLASummaryResponse {
+  at_risk_tickets: number;
+  first_response_breaches: number;
+  resolution_breaches: number;
+  meeting_both_slas: number;
+  active_evaluated_tickets: number;
+}
+
+export interface EscalationCheckResult {
+  evaluated_tickets: number;
+  events_created: number;
+  notifications_created: number;
+  failed_tickets: number;
+}
+
+export interface NotificationItem {
+  id: string;
+  recipient_user_id: string;
+  ticket_id: string;
+  event_type: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface NotificationListResponse {
+  items: NotificationItem[];
+  unread_count: number;
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface NotificationActionResponse {
+  message: string;
+  notification: NotificationItem;
+}
+
+export interface MarkAllReadResponse {
+  message: string;
+  updated_count: number;
 }

@@ -199,6 +199,8 @@ Open `http://localhost:3000` in your browser. Unauthenticated visitors are redir
 | `ADMIN_NAME` | *(optional)* | Full name used only by `python -m app.cli.provision_admin --from-env` |
 | `ADMIN_EMAIL` | *(optional)* | Email used only by `python -m app.cli.provision_admin --from-env` |
 | `ADMIN_PASSWORD` | *(optional)* | Password (8+ chars) used only by `python -m app.cli.provision_admin --from-env` |
+| `SLA_CHECKER_ENABLED` | `true` | Enable the FastAPI lifespan background SLA checker loop (`false` disables it) |
+| `SLA_CHECKER_INTERVAL_SECONDS` | `60` | Interval in seconds between background SLA escalation scans (5 to 86400) |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -240,6 +242,24 @@ cd backend
 
 ---
 
+## SLA Tracking, Escalations & In-App Notifications (Version 1)
+
+- **Seeded Default SLA Policies (Alembic migration `0007_sla_tracking_notifications`):**
+  - `critical`: 15 min first response / 240 min (4h) resolution, 20% warning threshold
+  - `high`: 60 min (1h) first response / 480 min (8h) resolution, 20% warning threshold
+  - `medium`: 240 min (4h) first response / 1440 min (24h) resolution, 20% warning threshold
+  - `low`: 480 min (8h) first response / 4320 min (72h) resolution, 20% warning threshold
+- **Policy Scope:** Admins can edit policies at `/admin/sla-settings` (`GET /api/v1/sla/policies`, `PUT /api/v1/sla/policies/{urgency}`). Policy updates apply to **newly created tickets only**; existing tickets retain the deadlines computed at ticket creation.
+- **Version 1 Clock Rules:**
+  - All SLA deadlines and states (`on_track`, `at_risk`, `met`, `breached`) are calculated on the backend using continuous UTC elapsed time (`waiting_for_customer` does **not** pause SLA clocks in Version 1, and business-hours calendars are not applied).
+  - Assigned agents or admins record a first response idempotently via `POST /api/v1/tickets/{ticket_id}/first-response`.
+  - Transitioning to `resolved` records `resolved_at` and stops the resolution clock; reopening a `resolved` ticket clears `resolved_at` while retaining the original `resolution_due_at` and preserving prior SLA audit events. `closed` tickets are excluded from active escalations.
+- **Notifications & Admin Summary:**
+  - Escalation events (`FIRST_RESPONSE_AT_RISK`, `FIRST_RESPONSE_BREACHED`, `RESOLUTION_AT_RISK`, `RESOLUTION_BREACHED`) emit deduplicated in-app alerts via `/api/v1/notifications` (`NotificationBell` in the header + `/notifications` page). Assigned tickets notify active Admins and the assigned active verified Agent; unassigned tickets notify active Admins only.
+  - Real database-backed SLA summary counts are exposed via `GET /api/v1/admin/sla/summary` on the Admin Dashboard, and admins can trigger a manual scan via `POST /api/v1/admin/sla/check`.
+
+---
+
 ## Running Checks & Tests
 
 ### Backend Tests
@@ -267,3 +287,5 @@ npm run build
 - **Synthetic Evaluation Dataset:** The included 30 tickets are synthetic and intended only for MVP demonstration and sanity checking; they are not large or diverse enough to establish production-level accuracy.
 - **Estimated Time Saved:** Time-saved calculations rely on user-editable assumptions (`manual_minutes_per_ticket` vs `assisted_minutes_per_ticket`), not empirical time-motion measurements.
 - **In-Memory Rate Limiter:** Login and resend IP rate limiters use process-local memory and are intended for single-instance local/MVP deployments.
+- **In-Process SLA Checker (Single-Instance Assumption):** The background SLA checker runs inside the FastAPI lifespan loop (controlled by `SLA_CHECKER_ENABLED` and `SLA_CHECKER_INTERVAL_SECONDS`). Multi-worker deployments should run `evaluate_and_escalate_tickets` from a dedicated scheduler or disable duplicate loops, relying on `dedupe_key` unique constraints to prevent duplicate notifications.
+- **SLA Notification Channel Scope:** Version 1 delivers deduplicated in-app notifications only (no external email/SMS/webhook SLA alerts) and tracks continuous UTC time without SLA pause during `waiting_for_customer` or business-hours calendars.

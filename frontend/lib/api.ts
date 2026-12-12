@@ -1,5 +1,6 @@
 import {
   AdminOverviewResponse,
+  AdminSLASummaryResponse,
   AdminTicketsListResponse,
   AdminUserActionResponse,
   AdminUsersListResponse,
@@ -9,24 +10,33 @@ import {
   AssignTicketResponse,
   AssignmentFilter,
   AuthMeResponse,
+  EscalationCheckResult,
   EvaluationSummaryResponse,
   HealthResponse,
   LoginRequest,
   LoginResponse,
   LogoutResponse,
+  MarkAllReadResponse,
+  NotificationActionResponse,
+  NotificationListResponse,
+  RecordFirstResponseResult,
   RegisterRequest,
   RegisterResponse,
   ResendOTPRequest,
   ResendOTPResponse,
+  SLAPoliciesListResponse,
+  SLAPolicyItem,
   SampleTicketsResponse,
   TicketAssignmentHistoryResponse,
   TicketDetailResponse,
   TicketHistoryListResponse,
+  TicketSLAOverviewResponse,
   TicketStatus,
   TicketStatusCountsResponse,
   TicketStatusHistoryResponse,
   TicketUrgency,
   TriageResponse,
+  UpdateSLAPolicyRequest,
   UpdateTicketStatusResponse,
   UserRole,
   VerifyEmailRequest,
@@ -520,5 +530,97 @@ export async function fetchAgentWorkload(): Promise<AgentWorkloadItem> {
   return requestJson<AgentWorkloadItem>("/api/v1/agent/workload", {
     method: "GET",
     cache: "no-store",
+  });
+}
+
+export async function fetchSlaPolicies(): Promise<SLAPoliciesListResponse> {
+  return requestJson<SLAPoliciesListResponse>("/api/v1/sla/policies", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function updateSlaPolicy(
+  urgency: TicketUrgency,
+  payload: UpdateSLAPolicyRequest
+): Promise<SLAPolicyItem> {
+  return requestJson<SLAPolicyItem>(
+    `/api/v1/sla/policies/${encodeURIComponent(urgency)}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function fetchTicketSla(
+  ticketId: string
+): Promise<TicketSLAOverviewResponse> {
+  return requestJson<TicketSLAOverviewResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/sla`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function recordTicketFirstResponse(
+  ticketId: string
+): Promise<RecordFirstResponseResult> {
+  return requestJson<RecordFirstResponseResult>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/first-response`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function fetchAdminSlaSummary(): Promise<AdminSLASummaryResponse> {
+  return requestJson<AdminSLASummaryResponse>("/api/v1/admin/sla/summary", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function runAdminSlaCheck(): Promise<EscalationCheckResult> {
+  return requestJson<EscalationCheckResult>("/api/v1/admin/sla/check", {
+    method: "POST",
+  });
+}
+
+export async function fetchNotifications(
+  page = 1,
+  pageSize = 20,
+  unreadOnly = false
+): Promise<NotificationListResponse> {
+  const search = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+    unread_only: String(unreadOnly),
+  });
+  return requestJson<NotificationListResponse>(
+    `/api/v1/notifications?${search.toString()}`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+}
+
+export async function markNotificationRead(
+  notificationId: string
+): Promise<NotificationActionResponse> {
+  return requestJson<NotificationActionResponse>(
+    `/api/v1/notifications/${encodeURIComponent(notificationId)}/read`,
+    {
+      method: "PATCH",
+    }
+  );
+}
+
+export async function markAllNotificationsRead(): Promise<MarkAllReadResponse> {
+  return requestJson<MarkAllReadResponse>("/api/v1/notifications/read-all", {
+    method: "PATCH",
   });
 }

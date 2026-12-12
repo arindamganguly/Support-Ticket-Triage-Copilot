@@ -1,27 +1,67 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import admin, agent, auth, evaluation, health, tickets, triage
+from app.api.routes import (
+    admin,
+    agent,
+    auth,
+    evaluation,
+    health,
+    notifications,
+    sla,
+    tickets,
+    triage,
+)
 from app.core.config import get_settings
+from app.db.session import get_session_factory
+from app.tasks.sla_checker import sla_checker_loop
 
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application."""
     settings = get_settings()
 
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        stop_event = asyncio.Event()
+        checker_task: asyncio.Task[None] | None = None
+        if settings.sla_checker_enabled:
+            session_factory = get_session_factory(settings.sqlalchemy_database_url)
+            checker_task = asyncio.create_task(
+                sla_checker_loop(
+                    session_factory,
+                    interval_seconds=settings.sla_check_interval_seconds,
+                    stop_event=stop_event,
+                )
+            )
+        try:
+            yield
+        finally:
+            stop_event.set()
+            if checker_task is not None:
+                checker_task.cancel()
+                try:
+                    await checker_task
+                except asyncio.CancelledError:
+                    pass
+
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
         description="AI-assisted support ticket triage and draft reply API.",
+        lifespan=lifespan,
     )
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
     )
 
@@ -73,6 +113,8 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=api_prefix)
     app.include_router(admin.router, prefix=api_prefix)
     app.include_router(agent.router, prefix=api_prefix)
+    app.include_router(sla.router, prefix=api_prefix)
+    app.include_router(notifications.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)
     app.include_router(tickets.router, prefix=api_prefix)
     app.include_router(evaluation.router, prefix=api_prefix)

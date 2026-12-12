@@ -89,6 +89,12 @@ class Settings(BaseSettings):
         default=20, alias="OTP_RESEND_IP_LIMIT_PER_HOUR"
     )
 
+    # SLA checker settings
+    sla_checker_enabled: bool = Field(default=True, alias="SLA_CHECKER_ENABLED")
+    sla_check_interval_seconds: int = Field(
+        default=60, ge=5, le=86400, alias="SLA_CHECK_INTERVAL_SECONDS"
+    )
+
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
         env_file_encoding="utf-8",

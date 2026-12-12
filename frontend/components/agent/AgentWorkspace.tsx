@@ -15,6 +15,7 @@ import { SampleTicketPicker } from "@/components/sample-ticket-picker";
 import { TicketInput } from "@/components/ticket-input";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { EmptyState, InlineAlert } from "@/components/ui/feedback";
+import { SlaStatusBadge } from "@/components/sla/SlaStatusBadge";
 import { StatusBadge, TopicBadge, UrgencyBadge } from "@/components/urgency-badge";
 import {
   ApiError,
@@ -460,6 +461,9 @@ export function AgentWorkspace() {
                     Status
                   </th>
                   <th scope="col" className="px-4 py-3">
+                    SLA
+                  </th>
+                  <th scope="col" className="px-4 py-3">
                     Priority
                   </th>
                   <th scope="col" className="px-4 py-3">
@@ -489,6 +493,24 @@ export function AgentWorkspace() {
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <StatusBadge status={item.status ?? "open"} size="sm" />
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1">
+                        {item.first_response_sla_state && (
+                          <SlaStatusBadge
+                            state={item.first_response_sla_state}
+                            labelPrefix="FR"
+                            size="sm"
+                          />
+                        )}
+                        {item.resolution_sla_state && (
+                          <SlaStatusBadge
+                            state={item.resolution_sla_state}
+                            labelPrefix="Res"
+                            size="sm"
+                          />
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs font-semibold tabular-nums text-[#17212B]">
                       {item.priority_score} / 4

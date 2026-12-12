@@ -1,6 +1,7 @@
 from datetime import datetime
 from pydantic import BaseModel, Field
 
+from app.schemas.sla import SLAState
 from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
 
 
@@ -108,6 +109,11 @@ class TicketHistoryItem(BaseModel):
     created_at: datetime
     assigned_agent: AssignedAgentSummary | None = None
     assigned_at: datetime | None = None
+    first_response_due_at: datetime | None = None
+    resolution_due_at: datetime | None = None
+    first_responded_at: datetime | None = None
+    first_response_sla_state: SLAState | None = None
+    resolution_sla_state: SLAState | None = None
 
 
 class TicketHistoryListResponse(BaseModel):
@@ -143,3 +149,10 @@ class TicketDetailResponse(BaseModel):
     assigned_at: datetime | None = None
     can_update_status: bool = False
     allowed_next_statuses: list[TicketStatus] = []
+    first_response_due_at: datetime | None = None
+    resolution_due_at: datetime | None = None
+    first_responded_at: datetime | None = None
+    resolved_at: datetime | None = None
+    first_response_sla_state: SLAState | None = None
+    resolution_sla_state: SLAState | None = None
+    can_record_first_response: bool = False

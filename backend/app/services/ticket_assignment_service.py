@@ -27,6 +27,7 @@ from app.schemas.triage import (
     TicketTopic,
     TicketUrgency,
 )
+from app.services.sla_service import evaluate_ticket_sla_snapshot
 from app.services.ticket_history_service import (
     _ensure_utc,
     _ensure_utc_optional,
@@ -71,6 +72,7 @@ def _build_admin_ticket_item(
     owner_user: User | None,
     assigned_user: User | None,
 ) -> AdminTicketItem:
+    first_resp_sla, res_sla = evaluate_ticket_sla_snapshot(ticket)
     return AdminTicketItem(
         ticket_id=ticket.id,
         ticket_preview=build_ticket_preview(ticket.ticket_text),
@@ -89,6 +91,11 @@ def _build_admin_ticket_item(
         assigned_to_id=ticket.assigned_to_id,
         assigned_agent=_to_assigned_summary(assigned_user),
         assigned_at=_ensure_utc_optional(ticket.assigned_at),
+        first_response_due_at=_ensure_utc_optional(ticket.first_response_due_at),
+        resolution_due_at=_ensure_utc_optional(ticket.resolution_due_at),
+        first_responded_at=_ensure_utc_optional(ticket.first_responded_at),
+        first_response_sla_state=first_resp_sla.state,
+        resolution_sla_state=res_sla.state,
     )
 
 
@@ -459,23 +466,30 @@ def list_agent_assigned_tickets(
         .limit(page_size)
     ).all()
 
-    items = [
-        AgentTicketItem(
-            ticket_id=row.id,
-            ticket_preview=build_ticket_preview(row.ticket_text),
-            topic=TicketTopic(row.topic),
-            urgency=TicketUrgency(row.urgency),
-            status=TicketStatus(row.status),
-            priority_score=row.priority_score,
-            confidence=row.confidence,
-            human_review_required=row.human_review_required,
-            provider=row.provider,
-            used_fallback=row.used_fallback,
-            created_at=_ensure_utc(row.created_at),
-            assigned_at=_ensure_utc_optional(row.assigned_at),
+    items = []
+    for row in rows:
+        first_resp_sla, res_sla = evaluate_ticket_sla_snapshot(row)
+        items.append(
+            AgentTicketItem(
+                ticket_id=row.id,
+                ticket_preview=build_ticket_preview(row.ticket_text),
+                topic=TicketTopic(row.topic),
+                urgency=TicketUrgency(row.urgency),
+                status=TicketStatus(row.status),
+                priority_score=row.priority_score,
+                confidence=row.confidence,
+                human_review_required=row.human_review_required,
+                provider=row.provider,
+                used_fallback=row.used_fallback,
+                created_at=_ensure_utc(row.created_at),
+                assigned_at=_ensure_utc_optional(row.assigned_at),
+                first_response_due_at=_ensure_utc_optional(row.first_response_due_at),
+                resolution_due_at=_ensure_utc_optional(row.resolution_due_at),
+                first_responded_at=_ensure_utc_optional(row.first_responded_at),
+                first_response_sla_state=first_resp_sla.state,
+                resolution_sla_state=res_sla.state,
+            )
         )
-        for row in rows
-    ]
 
     return AgentTicketsListResponse(
         items=items,

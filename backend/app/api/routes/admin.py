@@ -20,6 +20,7 @@ from app.schemas.assignment import (
     AssignmentFilter,
     TicketAssignmentHistoryResponse,
 )
+from app.schemas.sla import AdminSLASummaryResponse
 from app.schemas.triage import TicketStatus, TicketUrgency
 from app.services.admin_service import (
     AdminActionRejectedError,
@@ -29,6 +30,8 @@ from app.services.admin_service import (
     update_user_role,
     update_user_status,
 )
+from app.services.escalation_service import evaluate_and_escalate_tickets
+from app.services.sla_service import get_admin_sla_summary
 from app.services.ticket_assignment_service import (
     AssignmentConflictError,
     InvalidAssignmentTargetError,
@@ -253,6 +256,43 @@ def ticket_assignment_history(
     except TicketNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+@router.get("/sla/summary", response_model=AdminSLASummaryResponse)
+def admin_sla_summary(
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AdminSLASummaryResponse:
+    """Return real database-backed SLA summary counts (Admin only)."""
+    try:
+        return get_admin_sla_summary(db=db)
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+@router.post("/sla/check")
+def trigger_admin_sla_check(
+    current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> dict[str, int]:
+    """Run one backend SLA escalation evaluation cycle immediately (Admin only)."""
+    try:
+        summary = evaluate_and_escalate_tickets(db=db)
+        return {
+            "evaluated_tickets": summary.evaluated_tickets,
+            "events_created": summary.events_created,
+            "notifications_created": summary.notifications_created,
+            "failed_tickets": summary.failed_tickets,
+        }
+    except SQLAlchemyError as exc:
+        db.rollback()
         raise HTTPException(
             status_code=503,
             detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",

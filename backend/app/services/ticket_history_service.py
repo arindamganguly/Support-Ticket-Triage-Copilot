@@ -21,6 +21,11 @@ from app.schemas.triage import (
     TriageAnalysis,
     get_allowed_next_statuses,
 )
+from app.services.sla_service import (
+    apply_initial_sla_to_ticket,
+    can_record_ticket_first_response,
+    evaluate_ticket_sla_snapshot,
+)
 
 
 class TicketAccessDeniedError(Exception):
@@ -80,6 +85,7 @@ def save_triaged_ticket(
         created_at=now,
         updated_at=now,
     )
+    apply_initial_sla_to_ticket(db, record, created_at=now)
     db.add(record)
     db.flush()
 
@@ -125,24 +131,31 @@ def list_ticket_history(
         .limit(page_size)
     ).all()
 
-    items = [
-        TicketHistoryItem(
-            ticket_id=row.id,
-            ticket_preview=build_ticket_preview(row.ticket_text),
-            topic=TicketTopic(row.topic),
-            urgency=TicketUrgency(row.urgency),
-            status=TicketStatus(row.status),
-            priority_score=row.priority_score,
-            confidence=row.confidence,
-            human_review_required=row.human_review_required,
-            provider=row.provider,
-            used_fallback=row.used_fallback,
-            created_at=_ensure_utc(row.created_at),
-            assigned_agent=_to_assigned_summary(assigned_user),
-            assigned_at=_ensure_utc_optional(row.assigned_at),
+    items = []
+    for row, assigned_user in rows:
+        first_resp_sla, res_sla = evaluate_ticket_sla_snapshot(row)
+        items.append(
+            TicketHistoryItem(
+                ticket_id=row.id,
+                ticket_preview=build_ticket_preview(row.ticket_text),
+                topic=TicketTopic(row.topic),
+                urgency=TicketUrgency(row.urgency),
+                status=TicketStatus(row.status),
+                priority_score=row.priority_score,
+                confidence=row.confidence,
+                human_review_required=row.human_review_required,
+                provider=row.provider,
+                used_fallback=row.used_fallback,
+                created_at=_ensure_utc(row.created_at),
+                assigned_agent=_to_assigned_summary(assigned_user),
+                assigned_at=_ensure_utc_optional(row.assigned_at),
+                first_response_due_at=_ensure_utc_optional(row.first_response_due_at),
+                resolution_due_at=_ensure_utc_optional(row.resolution_due_at),
+                first_responded_at=_ensure_utc_optional(row.first_responded_at),
+                first_response_sla_state=first_resp_sla.state,
+                resolution_sla_state=res_sla.state,
+            )
         )
-        for row, assigned_user in rows
-    ]
 
     return TicketHistoryListResponse(
         items=items,
@@ -181,6 +194,7 @@ def get_ticket_detail(
         user_role == UserRole.ADMIN.value
         or (row.assigned_to_id is not None and row.assigned_to_id == user_id)
     )
+    first_resp_sla, res_sla = evaluate_ticket_sla_snapshot(row)
 
     return TicketDetailResponse(
         ticket_id=row.id,
@@ -203,4 +217,11 @@ def get_ticket_detail(
         assigned_at=_ensure_utc_optional(row.assigned_at),
         can_update_status=can_update,
         allowed_next_statuses=get_allowed_next_statuses(current_status),
+        first_response_due_at=_ensure_utc_optional(row.first_response_due_at),
+        resolution_due_at=_ensure_utc_optional(row.resolution_due_at),
+        first_responded_at=_ensure_utc_optional(row.first_responded_at),
+        resolved_at=_ensure_utc_optional(row.resolved_at),
+        first_response_sla_state=first_resp_sla.state,
+        resolution_sla_state=res_sla.state,
+        can_record_first_response=can_update,
     )
