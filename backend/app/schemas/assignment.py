@@ -4,6 +4,7 @@ from enum import Enum
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.admin import AdminTicketItem
+from app.schemas.sla import SLAState
 from app.schemas.ticket import AssignedAgentSummary
 from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
 
@@ -91,6 +92,11 @@ class AgentTicketItem(BaseModel):
     used_fallback: bool
     created_at: datetime
     assigned_at: datetime | None = None
+    first_response_due_at: datetime | None = None
+    resolution_due_at: datetime | None = None
+    first_responded_at: datetime | None = None
+    first_response_sla_state: SLAState | None = None
+    resolution_sla_state: SLAState | None = None
 
 
 class AgentTicketsListResponse(BaseModel):

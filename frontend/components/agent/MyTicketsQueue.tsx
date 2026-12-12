@@ -12,6 +12,8 @@ import {
   Search,
   ShieldAlert,
 } from "lucide-react";
+import { SlaDeadline } from "@/components/sla/SlaDeadline";
+import { SlaStatusBadge } from "@/components/sla/SlaStatusBadge";
 import { EmptyState, InlineAlert } from "@/components/ui/feedback";
 import {
   StatusBadge,
@@ -323,6 +325,7 @@ export function MyTicketsQueue() {
                     <th className="px-4 py-3">Category</th>
                     <th className="px-4 py-3">Urgency</th>
                     <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">SLA Status</th>
                     <th className="px-4 py-3">Assigned</th>
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
@@ -364,6 +367,35 @@ export function MyTicketsQueue() {
                       <td className="whitespace-nowrap px-4 py-3.5">
                         <StatusBadge status={item.status} size="sm" />
                       </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <div className="space-y-1.5">
+                          {item.first_response_sla_state && (
+                            <div>
+                              <SlaStatusBadge
+                                state={item.first_response_sla_state}
+                                labelPrefix="FR"
+                                size="sm"
+                              />
+                            </div>
+                          )}
+                          {item.resolution_sla_state && (
+                            <div>
+                              <SlaStatusBadge
+                                state={item.resolution_sla_state}
+                                labelPrefix="Res"
+                                size="sm"
+                              />
+                            </div>
+                          )}
+                          {item.resolution_due_at && (
+                            <SlaDeadline
+                              dueAt={item.resolution_due_at}
+                              state={item.resolution_sla_state}
+                              compact
+                            />
+                          )}
+                        </div>
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3.5 text-xs tabular-nums text-[#667085]">
                         {formatDate(item.assigned_at ?? item.created_at)}
                       </td>
@@ -400,6 +432,20 @@ export function MyTicketsQueue() {
                     <TopicBadge topic={item.topic} size="sm" />
                     <UrgencyBadge urgency={item.urgency} size="sm" />
                     <StatusBadge status={item.status} size="sm" />
+                    {item.first_response_sla_state && (
+                      <SlaStatusBadge
+                        state={item.first_response_sla_state}
+                        labelPrefix="FR"
+                        size="sm"
+                      />
+                    )}
+                    {item.resolution_sla_state && (
+                      <SlaStatusBadge
+                        state={item.resolution_sla_state}
+                        labelPrefix="Res"
+                        size="sm"
+                      />
+                    )}
                   </div>
                   <Link
                     href={`/history/${encodeURIComponent(item.ticket_id)}?from=my-tickets`}

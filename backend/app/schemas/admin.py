@@ -3,6 +3,7 @@ from datetime import datetime
 from pydantic import BaseModel, field_validator
 
 from app.schemas.auth import UserRole
+from app.schemas.sla import SLAState
 from app.schemas.ticket import AssignedAgentSummary
 from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
 
@@ -87,6 +88,11 @@ class AdminTicketItem(BaseModel):
     assigned_to_id: str | None = None
     assigned_agent: AssignedAgentSummary | None = None
     assigned_at: datetime | None = None
+    first_response_due_at: datetime | None = None
+    resolution_due_at: datetime | None = None
+    first_responded_at: datetime | None = None
+    first_response_sla_state: SLAState | None = None
+    resolution_sla_state: SLAState | None = None
 
 
 class AdminTicketsListResponse(BaseModel):

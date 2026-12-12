@@ -26,6 +26,7 @@ import {
   TicketUrgency,
   URGENCY_LABELS,
 } from "@/lib/types";
+import { SlaStatusBadge } from "./sla/SlaStatusBadge";
 import { StatusBadge, TopicBadge, UrgencyBadge } from "./urgency-badge";
 
 interface TicketHistoryListProps {
@@ -338,6 +339,9 @@ export function TicketHistoryList({
                           Status
                         </th>
                         <th scope="col" className="px-4 py-3">
+                          SLA
+                        </th>
+                        <th scope="col" className="px-4 py-3">
                           Priority
                         </th>
                         <th scope="col" className="px-4 py-3">
@@ -387,6 +391,28 @@ export function TicketHistoryList({
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5">
                             <StatusBadge status={item.status ?? "open"} size="sm" />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3.5">
+                            <div className="space-y-1">
+                              {item.first_response_sla_state && (
+                                <div>
+                                  <SlaStatusBadge
+                                    state={item.first_response_sla_state}
+                                    labelPrefix="FR"
+                                    size="sm"
+                                  />
+                                </div>
+                              )}
+                              {item.resolution_sla_state && (
+                                <div>
+                                  <SlaStatusBadge
+                                    state={item.resolution_sla_state}
+                                    labelPrefix="Res"
+                                    size="sm"
+                                  />
+                                </div>
+                              )}
+                            </div>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3.5 text-xs font-semibold tabular-nums text-[#17212B]">
                             {item.priority_score} / 4
@@ -449,6 +475,20 @@ export function TicketHistoryList({
                       <TopicBadge topic={item.topic} size="sm" />
                       <UrgencyBadge urgency={item.urgency} size="sm" />
                       <StatusBadge status={item.status ?? "open"} size="sm" />
+                      {item.first_response_sla_state && (
+                        <SlaStatusBadge
+                          state={item.first_response_sla_state}
+                          labelPrefix="FR"
+                          size="sm"
+                        />
+                      )}
+                      {item.resolution_sla_state && (
+                        <SlaStatusBadge
+                          state={item.resolution_sla_state}
+                          labelPrefix="Res"
+                          size="sm"
+                        />
+                      )}
                       {item.used_fallback ? (
                         <span className="inline-flex items-center gap-1 rounded border border-[#FEDF89] bg-[#FFFAEB] px-2 py-0.5 text-xs font-medium text-[#B54708]">
                           Demo Fallback

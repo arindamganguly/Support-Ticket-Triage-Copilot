@@ -6,6 +6,7 @@ from app.core.permissions import require_active_user
 from app.core.security import get_current_user
 from app.db.session import get_db
 from app.models.user import User
+from app.schemas.sla import RecordFirstResponseResult, TicketSLAOverviewResponse
 from app.schemas.ticket import (
     SampleTicketsResponse,
     TicketDetailResponse,
@@ -17,6 +18,12 @@ from app.schemas.ticket import (
 )
 from app.schemas.triage import TicketStatus
 from app.services.evaluation_service import load_sample_tickets
+from app.services.sla_service import (
+    SLATicketAccessDeniedError,
+    SLATicketNotFoundError,
+    get_ticket_sla_overview,
+    record_first_response,
+)
 from app.services.ticket_history_service import (
     TicketAccessDeniedError,
     get_ticket_detail,
@@ -171,6 +178,55 @@ def patch_ticket_status(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except InvalidStatusTransitionError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+@router.get("/{ticket_id}/sla", response_model=TicketSLAOverviewResponse)
+def get_ticket_sla(
+    ticket_id: str,
+    current_user: User = Depends(require_active_user),
+    db: Session = Depends(get_db),
+) -> TicketSLAOverviewResponse:
+    """Return SLA targets, states, and event history for an authorized ticket."""
+    try:
+        return get_ticket_sla_overview(
+            db=db,
+            ticket_id=ticket_id,
+            current_user=current_user,
+        )
+    except SLATicketNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SLATicketAccessDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
+        ) from exc
+
+
+@router.post("/{ticket_id}/first-response", response_model=RecordFirstResponseResult)
+def post_ticket_first_response(
+    ticket_id: str,
+    current_user: User = Depends(require_active_user),
+    db: Session = Depends(get_db),
+) -> RecordFirstResponseResult:
+    """Explicitly and idempotently record first response for an authorized ticket."""
+    try:
+        return record_first_response(
+            db=db,
+            ticket_id=ticket_id,
+            acting_user=current_user,
+        )
+    except SLATicketNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except SLATicketAccessDeniedError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(

@@ -16,6 +16,7 @@ from app.schemas.ticket import (
     UpdateTicketStatusResponse,
 )
 from app.schemas.triage import TicketStatus
+from app.services.sla_service import handle_ticket_status_sla_transition
 from app.services.ticket_history_service import (
     TicketAccessDeniedError,
     _ensure_utc,
@@ -227,6 +228,14 @@ def update_ticket_status(
     try:
         ticket.status = new_status.value
         ticket.updated_at = now
+        handle_ticket_status_sla_transition(
+            db,
+            ticket=ticket,
+            old_status=current_status,
+            new_status=new_status,
+            acting_user=acting_user,
+            occurred_at=now,
+        )
         db.add(history_entry)
         db.flush()
         db.commit()

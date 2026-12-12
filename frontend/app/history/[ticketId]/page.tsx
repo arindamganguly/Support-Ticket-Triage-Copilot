@@ -13,6 +13,7 @@ import {
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { ReplyEditor } from "@/components/reply-editor";
+import { SlaOverview } from "@/components/sla/SlaOverview";
 import { TicketLifecyclePanel } from "@/components/tickets/TicketLifecyclePanel";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { ApiError, fetchTicketById } from "@/lib/api";
@@ -55,6 +56,7 @@ function TicketDetailContent() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [slaRefreshToken, setSlaRefreshToken] = useState(0);
 
   useEffect(() => {
     if (!ticketId) {
@@ -198,7 +200,13 @@ function TicketDetailContent() {
                       }
                     : prev
                 );
+                setSlaRefreshToken((token) => token + 1);
               }}
+            />
+
+            <SlaOverview
+              ticketId={ticket.ticket_id}
+              refreshToken={slaRefreshToken}
             />
           </div>
 

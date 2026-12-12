@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   BarChart3,
+  Bell,
+  Clock,
   History,
   Inbox,
   LogOut,
@@ -17,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { fetchHealth } from "@/lib/api";
 import { HealthResponse } from "@/lib/types";
@@ -36,10 +39,12 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/history") return "Ticket History";
   if (pathname.startsWith("/history/")) return "Ticket Detail";
   if (pathname === "/evaluation") return "Evaluation";
+  if (pathname === "/notifications") return "Notifications";
   if (pathname === "/admin") return "Admin Dashboard";
   if (pathname === "/admin/users") return "User Management";
   if (pathname === "/admin/tickets") return "Ticket Management";
   if (pathname === "/admin/agents") return "Agent Workload";
+  if (pathname === "/admin/sla-settings") return "SLA Policy Settings";
   return "Workspace";
 }
 
@@ -251,6 +256,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/admin", label: "Admin Dashboard", icon: Shield },
     { href: "/admin/tickets", label: "Ticket Management", icon: Ticket },
     { href: "/admin/agents", label: "Agent Workload", icon: Activity },
+    { href: "/admin/sla-settings", label: "SLA Settings", icon: Clock },
     { href: "/admin/users", label: "User Management", icon: Users },
   ];
 
@@ -262,6 +268,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       label: isAdmin ? "My Ticket History" : "Ticket History",
       icon: History,
     },
+    { href: "/notifications", label: "Notifications", icon: Bell },
     { href: "/evaluation", label: "Evaluation", icon: BarChart3 },
   ];
 
@@ -417,6 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <NotificationBell />
             <div
               className="flex items-center gap-2 rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-2.5 py-1.5 text-xs"
               title={user.email}
