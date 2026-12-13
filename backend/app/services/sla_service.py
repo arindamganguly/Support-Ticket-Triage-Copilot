@@ -412,6 +412,7 @@ def record_first_response(
 
     try:
         ticket.first_responded_at = effective_now
+        ticket.first_responded_by_id = acting_user.id
         ticket.updated_at = effective_now
         db.add(sla_event)
         db.flush()

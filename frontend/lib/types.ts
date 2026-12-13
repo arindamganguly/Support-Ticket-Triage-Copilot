@@ -521,3 +521,191 @@ export interface MarkAllReadResponse {
   message: string;
   updated_count: number;
 }
+
+export type AnalyticsGroupBy = "day" | "week" | "month";
+export type AnalyticsDatePreset = "7d" | "30d" | "90d" | "custom";
+
+export interface AnalyticsFilterState {
+  preset: AnalyticsDatePreset;
+  startDate: string;
+  endDate: string;
+  category: "all" | TicketTopic;
+  urgency: "all" | TicketUrgency;
+  status: "all" | TicketStatus;
+  agentId: string;
+  groupBy: "auto" | AnalyticsGroupBy;
+}
+
+export interface AnalyticsPeriod {
+  start: string;
+  end: string;
+  start_date: string;
+  end_date: string;
+  timezone: string;
+  group_by: AnalyticsGroupBy;
+}
+
+export interface AnalyticsAppliedFilters {
+  category: TicketTopic | null;
+  urgency: TicketUrgency | null;
+  status: TicketStatus | null;
+  agent_id: string | null;
+}
+
+export interface AdminAnalyticsOverviewResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  tickets_created: number;
+  tickets_resolved: number;
+  currently_open: number;
+  average_first_response_seconds: number | null;
+  first_response_eligible_count: number;
+  average_resolution_seconds: number | null;
+  resolution_eligible_count: number;
+  sla_compliance_rate: number | null;
+  sla_eligible_count: number;
+  sla_met_count: number;
+  sla_breached_count: number;
+  sla_not_measurable_count: number;
+  metric_notes: string[];
+}
+
+export interface AgentAnalyticsOverviewResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  tickets_assigned_in_period: number;
+  tickets_created: number;
+  currently_assigned_active: number;
+  currently_assigned_total: number;
+  tickets_resolved: number;
+  average_first_response_seconds: number | null;
+  first_response_eligible_count: number;
+  first_response_unattributed_count: number;
+  average_resolution_seconds: number | null;
+  resolution_eligible_count: number;
+  sla_compliance_rate: number | null;
+  sla_eligible_count: number;
+  sla_met_count: number;
+  sla_breached_count: number;
+  sla_not_measurable_count: number;
+  metric_notes: string[];
+}
+
+export interface TrendBucketItem {
+  bucket: string;
+  label: string;
+  created_count: number;
+  resolved_count: number;
+  breached_count: number;
+}
+
+export interface TicketTrendsResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  total_created: number;
+  total_resolved: number;
+  total_breached: number;
+  series: TrendBucketItem[];
+}
+
+export interface CategoryDistributionItem {
+  category: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface CategoryDistributionResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  total_tickets: number;
+  items: CategoryDistributionItem[];
+}
+
+export interface UrgencyDistributionItem {
+  urgency: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface UrgencyDistributionResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  total_tickets: number;
+  items: UrgencyDistributionItem[];
+}
+
+export interface StatusDistributionItem {
+  status: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface StatusDistributionResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  total_tickets: number;
+  basis: string;
+  items: StatusDistributionItem[];
+}
+
+export interface AgentPerformanceItem {
+  agent_id: string;
+  name: string;
+  email: string;
+  is_active: boolean;
+  active_workload: number;
+  tickets_assigned_in_period: number;
+  tickets_resolved_in_period: number;
+  average_first_response_seconds: number | null;
+  first_response_eligible_count: number;
+  average_resolution_seconds: number | null;
+  resolution_eligible_count: number;
+  sla_compliance_rate: number | null;
+  sla_eligible_count: number;
+  sla_met_count: number;
+  sla_breached_count: number;
+}
+
+export interface AgentPerformanceResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  items: AgentPerformanceItem[];
+}
+
+export interface SLATargetBreakdown {
+  met: number;
+  breached: number;
+  on_track: number;
+  at_risk: number;
+  missing: number;
+}
+
+export interface SLAUrgencyBreakdownItem {
+  urgency: string;
+  label: string;
+  total: number;
+  eligible: number;
+  met: number;
+  breached: number;
+  not_measurable: number;
+  compliance_rate: number | null;
+}
+
+export interface SLAPerformanceResponse {
+  period: AnalyticsPeriod;
+  filters: AnalyticsAppliedFilters;
+  total_tickets: number;
+  eligible_count: number;
+  met_count: number;
+  breached_count: number;
+  not_measurable_count: number;
+  in_progress_count: number;
+  missing_or_invalid_count: number;
+  compliance_rate: number | null;
+  first_response: SLATargetBreakdown;
+  resolution: SLATargetBreakdown;
+  by_urgency: SLAUrgencyBreakdownItem[];
+}

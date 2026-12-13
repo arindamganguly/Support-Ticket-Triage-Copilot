@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from app.api.routes import (
     admin,
     agent,
+    analytics,
     auth,
     evaluation,
     health,
@@ -63,6 +64,13 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
+        expose_headers=[
+            "Content-Disposition",
+            "X-Report-Generated-At",
+            "X-Report-Period-Start",
+            "X-Report-Period-End",
+            "X-Report-Row-Limit",
+        ],
     )
 
     @app.exception_handler(RequestValidationError)
@@ -113,6 +121,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix=api_prefix)
     app.include_router(admin.router, prefix=api_prefix)
     app.include_router(agent.router, prefix=api_prefix)
+    app.include_router(analytics.router, prefix=api_prefix)
     app.include_router(sla.router, prefix=api_prefix)
     app.include_router(notifications.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)
