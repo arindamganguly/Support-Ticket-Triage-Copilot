@@ -14,6 +14,7 @@ import {
   Menu,
   Shield,
   Ticket,
+  TrendingUp,
   User,
   Users,
   X,
@@ -36,11 +37,13 @@ const PUBLIC_PATHS = new Set([
 function getPageTitle(pathname: string): string {
   if (pathname === "/dashboard") return "Agent Workspace";
   if (pathname === "/agent/my-tickets") return "My Tickets";
+  if (pathname === "/agent/analytics") return "My Analytics & Reports";
   if (pathname === "/history") return "Ticket History";
   if (pathname.startsWith("/history/")) return "Ticket Detail";
   if (pathname === "/evaluation") return "Evaluation";
   if (pathname === "/notifications") return "Notifications";
   if (pathname === "/admin") return "Admin Dashboard";
+  if (pathname === "/admin/analytics") return "Analytics & Reports";
   if (pathname === "/admin/users") return "User Management";
   if (pathname === "/admin/tickets") return "Ticket Management";
   if (pathname === "/admin/agents") return "Agent Workload";
@@ -124,8 +127,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isPublicRoute || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#F7F8FA]">
-        <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white">
+      <div className="flex min-h-screen flex-col bg-[#F7F8FA] print:bg-white">
+        <header className="sticky top-0 z-30 border-b border-[#E4E7EC] bg-white print:hidden">
           <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
             <Link
               href="/"
@@ -215,7 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
 
-        <footer className="border-t border-[#E4E7EC] bg-white">
+        <footer className="border-t border-[#E4E7EC] bg-white print:hidden">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 text-xs text-[#667085] sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
             <div className="space-y-0.5">
               <p className="font-medium text-[#17212B]">
@@ -254,6 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const adminNavItems = [
     { href: "/admin", label: "Admin Dashboard", icon: Shield },
+    { href: "/admin/analytics", label: "Analytics", icon: TrendingUp },
     { href: "/admin/tickets", label: "Ticket Management", icon: Ticket },
     { href: "/admin/agents", label: "Agent Workload", icon: Activity },
     { href: "/admin/sla-settings", label: "SLA Settings", icon: Clock },
@@ -263,6 +267,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const agentNavItems = [
     { href: "/dashboard", label: "Agent Workspace", icon: Inbox },
     { href: "/agent/my-tickets", label: "My Tickets", icon: Ticket },
+    ...(!isAdmin
+      ? [{ href: "/agent/analytics", label: "Analytics", icon: TrendingUp }]
+      : []),
     {
       href: "/history",
       label: isAdmin ? "My Ticket History" : "Ticket History",

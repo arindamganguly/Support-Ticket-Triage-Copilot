@@ -316,6 +316,22 @@ export function VerifyEmailForm() {
             <span>Back to sign in</span>
           </Link>
         </div>
+
+        <p className="mt-3 text-center text-[11px] text-[#667085]">
+          <Link
+            href="/privacy"
+            className="rounded font-medium text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
+          >
+            Privacy Policy
+          </Link>{" "}
+          &middot;{" "}
+          <Link
+            href="/terms"
+            className="rounded font-medium text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
+          >
+            Terms and Conditions
+          </Link>
+        </p>
       </div>
     </div>
   );

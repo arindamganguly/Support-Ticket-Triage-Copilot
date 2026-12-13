@@ -1,15 +1,20 @@
 import {
+  AdminAnalyticsOverviewResponse,
   AdminOverviewResponse,
   AdminSLASummaryResponse,
   AdminTicketsListResponse,
   AdminUserActionResponse,
   AdminUsersListResponse,
+  AgentAnalyticsOverviewResponse,
+  AgentPerformanceResponse,
   AgentTicketsListResponse,
   AgentWorkloadItem,
   AgentWorkloadListResponse,
+  AnalyticsFilterState,
   AssignTicketResponse,
   AssignmentFilter,
   AuthMeResponse,
+  CategoryDistributionResponse,
   EscalationCheckResult,
   EvaluationSummaryResponse,
   HealthResponse,
@@ -24,9 +29,11 @@ import {
   RegisterResponse,
   ResendOTPRequest,
   ResendOTPResponse,
+  SLAPerformanceResponse,
   SLAPoliciesListResponse,
   SLAPolicyItem,
   SampleTicketsResponse,
+  StatusDistributionResponse,
   TicketAssignmentHistoryResponse,
   TicketDetailResponse,
   TicketHistoryListResponse,
@@ -34,10 +41,12 @@ import {
   TicketStatus,
   TicketStatusCountsResponse,
   TicketStatusHistoryResponse,
+  TicketTrendsResponse,
   TicketUrgency,
   TriageResponse,
   UpdateSLAPolicyRequest,
   UpdateTicketStatusResponse,
+  UrgencyDistributionResponse,
   UserRole,
   VerifyEmailRequest,
   VerifyEmailResponse,
@@ -623,4 +632,234 @@ export async function markAllNotificationsRead(): Promise<MarkAllReadResponse> {
   return requestJson<MarkAllReadResponse>("/api/v1/notifications/read-all", {
     method: "PATCH",
   });
+}
+
+function buildAnalyticsSearchParams(
+  filters: AnalyticsFilterState,
+  options?: { includeAgent?: boolean }
+): string {
+  const search = new URLSearchParams();
+  if (filters.startDate && filters.endDate) {
+    search.set("start_date", filters.startDate);
+    search.set("end_date", filters.endDate);
+  }
+  if (filters.category !== "all") {
+    search.set("category", filters.category);
+  }
+  if (filters.urgency !== "all") {
+    search.set("urgency", filters.urgency);
+  }
+  if (filters.status !== "all") {
+    search.set("status", filters.status);
+  }
+  if (options?.includeAgent && filters.agentId) {
+    search.set("agent_id", filters.agentId);
+  }
+  if (filters.groupBy !== "auto") {
+    search.set("group_by", filters.groupBy);
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+}
+
+export async function fetchAdminAnalyticsOverview(
+  filters: AnalyticsFilterState
+): Promise<AdminAnalyticsOverviewResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<AdminAnalyticsOverviewResponse>(
+    `/api/v1/admin/analytics/overview${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAdminTicketTrends(
+  filters: AnalyticsFilterState
+): Promise<TicketTrendsResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<TicketTrendsResponse>(
+    `/api/v1/admin/analytics/ticket-trends${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAdminCategoryDistribution(
+  filters: AnalyticsFilterState
+): Promise<CategoryDistributionResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<CategoryDistributionResponse>(
+    `/api/v1/admin/analytics/category-distribution${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAdminUrgencyDistribution(
+  filters: AnalyticsFilterState
+): Promise<UrgencyDistributionResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<UrgencyDistributionResponse>(
+    `/api/v1/admin/analytics/urgency-distribution${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAdminStatusDistribution(
+  filters: AnalyticsFilterState
+): Promise<StatusDistributionResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<StatusDistributionResponse>(
+    `/api/v1/admin/analytics/status-distribution${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAdminAgentPerformance(
+  filters: AnalyticsFilterState
+): Promise<AgentPerformanceResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<AgentPerformanceResponse>(
+    `/api/v1/admin/analytics/agent-performance${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAdminSlaPerformance(
+  filters: AnalyticsFilterState
+): Promise<SLAPerformanceResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  return requestJson<SLAPerformanceResponse>(
+    `/api/v1/admin/analytics/sla-performance${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentAnalyticsOverview(
+  filters: AnalyticsFilterState
+): Promise<AgentAnalyticsOverviewResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  return requestJson<AgentAnalyticsOverviewResponse>(
+    `/api/v1/agent/analytics/overview${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentTicketTrends(
+  filters: AnalyticsFilterState
+): Promise<TicketTrendsResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  return requestJson<TicketTrendsResponse>(
+    `/api/v1/agent/analytics/ticket-trends${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentCategoryDistribution(
+  filters: AnalyticsFilterState
+): Promise<CategoryDistributionResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  return requestJson<CategoryDistributionResponse>(
+    `/api/v1/agent/analytics/category-distribution${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentUrgencyDistribution(
+  filters: AnalyticsFilterState
+): Promise<UrgencyDistributionResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  return requestJson<UrgencyDistributionResponse>(
+    `/api/v1/agent/analytics/urgency-distribution${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentStatusDistribution(
+  filters: AnalyticsFilterState
+): Promise<StatusDistributionResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  return requestJson<StatusDistributionResponse>(
+    `/api/v1/agent/analytics/status-distribution${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentSlaPerformance(
+  filters: AnalyticsFilterState
+): Promise<SLAPerformanceResponse> {
+  const qs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  return requestJson<SLAPerformanceResponse>(
+    `/api/v1/agent/analytics/sla-performance${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function downloadAnalyticsCsvReport(
+  reportPath:
+    | "/api/v1/admin/reports/tickets.csv"
+    | "/api/v1/admin/reports/distributions.csv"
+    | "/api/v1/admin/reports/agents.csv"
+    | "/api/v1/admin/reports/sla.csv"
+    | "/api/v1/agent/reports/tickets.csv",
+  filters: AnalyticsFilterState,
+  options?: { includeAgent?: boolean; fallbackFilename?: string }
+): Promise<string> {
+  const qs = buildAnalyticsSearchParams(filters, {
+    includeAgent: options?.includeAgent ?? false,
+  });
+  const url = `${API_BASE_URL}${reportPath}${qs}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_BASE_URL}. Confirm the FastAPI server is running.`,
+      0
+    );
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    let message = `Failed to export CSV report (status ${response.status}).`;
+    try {
+      const errData = (await response.json()) as { detail?: unknown };
+      if (typeof errData?.detail === "string") {
+        message = errData.detail;
+      } else if (
+        errData?.detail &&
+        typeof errData.detail === "object" &&
+        "message" in errData.detail &&
+        typeof (errData.detail as { message?: unknown }).message === "string"
+      ) {
+        message = (errData.detail as { message: string }).message;
+      }
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new ApiError(message, response.status);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const filenameMatch = disposition.match(/filename="([^"]+)"/i);
+  const filename =
+    filenameMatch?.[1] || options?.fallbackFilename || "analytics-report.csv";
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return filename;
 }
