@@ -258,6 +258,24 @@ export function RegisterForm() {
               </>
             )}
           </button>
+
+          <p className="text-center text-[11px] leading-relaxed text-[#667085]">
+            By creating an account, you acknowledge our{" "}
+            <Link
+              href="/privacy"
+              className="rounded font-medium text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
+            >
+              Privacy Policy
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/terms"
+              className="rounded font-medium text-[#285779] hover:text-[#1F4661] hover:underline focus:outline-none focus:ring-2 focus:ring-[#285779]"
+            >
+              Terms and Conditions
+            </Link>
+            .
+          </p>
         </form>
 
         <p className="mt-5 text-center text-xs text-[#667085]">
