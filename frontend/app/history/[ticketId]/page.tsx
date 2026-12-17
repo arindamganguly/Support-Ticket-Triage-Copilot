@@ -6,18 +6,26 @@ import { Suspense, useEffect, useState } from "react";
 import {
   AlertCircle,
   ArrowLeft,
+  BookOpen,
   FileText,
   Loader2,
   SearchX,
+  Sparkles,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { KnowledgeAssistPanel } from "@/components/knowledge-base/KnowledgeAssistPanel";
 import { ReplyEditor } from "@/components/reply-editor";
 import { SlaOverview } from "@/components/sla/SlaOverview";
 import { TicketLifecyclePanel } from "@/components/tickets/TicketLifecyclePanel";
 import { TriageResultCard } from "@/components/triage-result-card";
-import { ApiError, fetchTicketById } from "@/lib/api";
-import { TicketDetailResponse } from "@/lib/types";
+import { InlineAlert } from "@/components/ui/feedback";
+import {
+  ApiError,
+  assistTicketWithKnowledge,
+  fetchTicketById,
+} from "@/lib/api";
+import { KnowledgeAssistResponse, TicketDetailResponse } from "@/lib/types";
 
 export default function TicketDetailPage() {
   return (
@@ -57,6 +65,32 @@ function TicketDetailContent() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slaRefreshToken, setSlaRefreshToken] = useState(0);
+  const [knowledgeAssist, setKnowledgeAssist] =
+    useState<KnowledgeAssistResponse | null>(null);
+  const [kbLoading, setKbLoading] = useState(false);
+  const [kbError, setKbError] = useState<string | null>(null);
+  const [draftOverride, setDraftOverride] = useState<string | null>(null);
+
+  async function handleGenerateWithSources() {
+    if (!ticket || kbLoading) return;
+    setKbLoading(true);
+    setKbError(null);
+    try {
+      const assist = await assistTicketWithKnowledge(ticket.ticket_id);
+      setKnowledgeAssist(assist);
+      if (assist.grounded && !assist.insufficient_information) {
+        setDraftOverride(assist.answer);
+      }
+    } catch (err) {
+      setKbError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate Knowledge Base-assisted reply."
+      );
+    } finally {
+      setKbLoading(false);
+    }
+  }
 
   useEffect(() => {
     if (!ticketId) {
@@ -212,7 +246,58 @@ function TicketDetailContent() {
 
           <div className="space-y-6 lg:col-span-7">
             <TriageResultCard result={ticket} showHistoryLink={false} />
-            <ReplyEditor initialDraft={ticket.draft_reply} />
+
+            <section className="rounded-lg border border-[#E4E7EC] bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <BookOpen
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#285779]"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#17212B]">
+                      Knowledge Base Assistance
+                    </h3>
+                    <p className="text-xs text-[#667085]">
+                      Retrieve approved Knowledge Base documents and generate a citation-backed draft reply.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={kbLoading}
+                  onClick={() => void handleGenerateWithSources()}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-[#285779] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1F4661] focus:outline-none focus:ring-2 focus:ring-[#285779] disabled:opacity-60"
+                >
+                  {kbLoading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {kbLoading ? "Searching Sources..." : "Generate with Sources"}
+                  </span>
+                </button>
+              </div>
+              {kbError && (
+                <div className="mt-3">
+                  <InlineAlert
+                    variant="error"
+                    title="Knowledge Base lookup failed"
+                    message={kbError}
+                  />
+                </div>
+              )}
+            </section>
+
+            {knowledgeAssist && (
+              <KnowledgeAssistPanel
+                assist={knowledgeAssist}
+                onApplyDraft={(draft) => setDraftOverride(draft)}
+              />
+            )}
+
+            <ReplyEditor initialDraft={draftOverride ?? ticket.draft_reply} />
           </div>
         </div>
       ) : null}

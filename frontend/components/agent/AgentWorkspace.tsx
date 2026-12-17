@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
+  BookOpen,
   Eye,
   Inbox,
   Search,
   Ticket,
 } from "lucide-react";
+import { KnowledgeAssistPanel } from "@/components/knowledge-base/KnowledgeAssistPanel";
 import { ReplyEditor } from "@/components/reply-editor";
 import { SampleTicketPicker } from "@/components/sample-ticket-picker";
 import { TicketInput } from "@/components/ticket-input";
@@ -54,6 +56,8 @@ export function AgentWorkspace() {
   const [validationError, setValidationError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [useKnowledgeBase, setUseKnowledgeBase] = useState(true);
+  const [activeDraftOverride, setActiveDraftOverride] = useState<string | null>(null);
   const [result, setResult] = useState<TriageResponse | null>(null);
   const [samplesOpen, setSamplesOpen] = useState(false);
 
@@ -165,10 +169,11 @@ export function AgentWorkspace() {
 
     setValidationError(null);
     setApiError(null);
+    setActiveDraftOverride(null);
     setIsSubmitting(true);
 
     try {
-      const response = await triageTicket(trimmed);
+      const response = await triageTicket(trimmed, useKnowledgeBase);
       setResult(response);
       void loadRecentTickets();
     } catch (err) {
@@ -270,6 +275,26 @@ export function AgentWorkspace() {
             isSubmitting={isSubmitting}
           />
 
+          <div className="rounded-lg border border-[#E4E7EC] bg-white px-4 py-3">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                checked={useKnowledgeBase}
+                onChange={(e) => setUseKnowledgeBase(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-[#D0D5DD] text-[#285779] focus:ring-[#285779]"
+              />
+              <span className="text-xs">
+                <span className="inline-flex items-center gap-1 font-semibold text-[#17212B]">
+                  <BookOpen className="h-3.5 w-3.5 text-[#285779]" aria-hidden="true" />
+                  <span>Use Knowledge Base (RAG)</span>
+                </span>
+                <span className="mt-0.5 block text-[#667085]">
+                  Retrieve published policy &amp; FAQ documents to ground the reply draft with verified sources.
+                </span>
+              </span>
+            </label>
+          </div>
+
           {apiError && (
             <InlineAlert
               variant="error"
@@ -296,7 +321,24 @@ export function AgentWorkspace() {
           ) : result ? (
             <>
               <TriageResultCard result={result} />
-              <ReplyEditor initialDraft={result.draft_reply} />
+              {result.knowledge_assist && (
+                <KnowledgeAssistPanel
+                  assist={result.knowledge_assist}
+                  onApplyDraft={
+                    result.knowledge_assist.grounded
+                      ? (draft) => setActiveDraftOverride(draft)
+                      : undefined
+                  }
+                />
+              )}
+              <ReplyEditor
+                initialDraft={
+                  activeDraftOverride ??
+                  (result.knowledge_assist?.grounded
+                    ? result.knowledge_assist.answer
+                    : result.draft_reply)
+                }
+              />
             </>
           ) : (
             <EmptyState

@@ -7,6 +7,7 @@ import {
   Activity,
   BarChart3,
   Bell,
+  BookOpen,
   Clock,
   History,
   Inbox,
@@ -45,6 +46,8 @@ function getPageTitle(pathname: string): string {
   if (pathname === "/admin") return "Admin Dashboard";
   if (pathname === "/admin/analytics") return "Analytics & Reports";
   if (pathname === "/admin/users") return "User Management";
+  if (pathname === "/admin/knowledge-base") return "Knowledge Base";
+  if (pathname === "/knowledge") return "Knowledge Base";
   if (pathname === "/admin/tickets") return "Ticket Management";
   if (pathname === "/admin/agents") return "Agent Workload";
   if (pathname === "/admin/sla-settings") return "SLA Policy Settings";
@@ -259,6 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/admin", label: "Admin Dashboard", icon: Shield },
     { href: "/admin/analytics", label: "Analytics", icon: TrendingUp },
     { href: "/admin/tickets", label: "Ticket Management", icon: Ticket },
+    { href: "/admin/knowledge-base", label: "Knowledge Base", icon: BookOpen },
     { href: "/admin/agents", label: "Agent Workload", icon: Activity },
     { href: "/admin/sla-settings", label: "SLA Settings", icon: Clock },
     { href: "/admin/users", label: "User Management", icon: Users },
@@ -270,6 +274,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ...(!isAdmin
       ? [{ href: "/agent/analytics", label: "Analytics", icon: TrendingUp }]
       : []),
+    { href: "/knowledge", label: "Knowledge Base", icon: BookOpen },
     {
       href: "/history",
       label: isAdmin ? "My Ticket History" : "Ticket History",

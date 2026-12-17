@@ -2,6 +2,8 @@ from datetime import datetime
 from enum import Enum
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.knowledge import KnowledgeAssistResponse
+
 
 class TicketTopic(str, Enum):
     """Allowed support ticket topic taxonomy."""
@@ -102,6 +104,10 @@ class TriageRequest(BaseModel):
         max_length=10000,
         description="Raw customer support ticket text.",
     )
+    use_knowledge_base: bool = Field(
+        default=False,
+        description="When true, retrieve published Knowledge Base chunks to ground the suggested reply.",
+    )
 
     @field_validator("ticket_text")
     @classmethod
@@ -146,3 +152,4 @@ class TriageResponse(TriageAnalysis):
 
     ticket_id: str
     created_at: datetime
+    knowledge_assist: KnowledgeAssistResponse | None = None
