@@ -599,8 +599,15 @@ export default function PrivacyPolicyPage() {
               <p>
                 Support Ticket Triage Copilot uses automated analysis to assist
                 human support staff when a ticket is submitted to{" "}
-                <code className="font-mono">POST /api/v1/triage</code> (or when an
-                authorized user runs the synthetic benchmark evaluation).
+                <code className="font-mono">POST /api/v1/triage</code>, when an
+                authorized user requests Knowledge Base-assisted drafting via{" "}
+                <code className="font-mono">
+                  POST /api/v1/tickets/&#123;ticket_id&#125;/ai/knowledge-assist
+                </code>{" "}
+                or searches published documentation via{" "}
+                <code className="font-mono">GET /api/v1/knowledge/search</code>{" "}
+                (or when an authorized user runs the synthetic benchmark
+                evaluation).
               </p>
               <ul className="list-disc space-y-1.5 pl-5">
                 <li>
@@ -639,6 +646,27 @@ export default function PrivacyPolicyPage() {
                   cookies are{" "}
                   <strong className="font-semibold text-[#17212B]">not</strong>{" "}
                   transmitted to the LLM provider.
+                </li>
+                <li>
+                  <strong className="font-semibold text-[#17212B]">
+                    Knowledge Base Retrieval &amp; Embeddings (RAG):
+                  </strong>{" "}
+                  When Admins upload or re-index Knowledge Base documents, extracted
+                  text chunks (plus subsequent Agent search queries or ticket text
+                  during Knowledge Base assistance) are converted into embedding
+                  vectors. When{" "}
+                  <code className="font-mono">EMBEDDING_PROVIDER=gemini</code> and
+                  a valid{" "}
+                  <code className="font-mono">EMBEDDING_API_KEY</code> or{" "}
+                  <code className="font-mono">GEMINI_API_KEY</code> is configured,
+                  those document chunks and retrieval queries are sent over HTTPS
+                  to Google&apos;s Generative Language Embeddings API (and retrieved
+                  published excerpts plus ticket text are sent to the configured
+                  Gemini LLM to draft citation-backed replies). When no external
+                  embedding or LLM key is configured, the backend uses a local{" "}
+                  <code className="font-mono">local_lexical_fallback</code>{" "}
+                  vectorizer and excerpt-grounded fallback without calling any
+                  external AI service.
                 </li>
                 <li>
                   <strong className="font-semibold text-[#17212B]">
@@ -755,6 +783,22 @@ export default function PrivacyPolicyPage() {
                 </li>
                 <li>
                   <strong className="font-semibold text-[#17212B]">
+                    Knowledge Base Documents, Embeddings &amp; Audit Logs:
+                  </strong>{" "}
+                  Uploaded Knowledge Base files (stored in private backend disk
+                  storage outside public web directories), extracted text, and
+                  vectorized chunks in PostgreSQL remain stored until archived,
+                  re-indexed (which replaces outdated chunk versions upon
+                  success), or deleted by an Admin. Deleting a document
+                  immediately removes its database document row, indexed chunks,
+                  and stored source file, while lightweight{" "}
+                  <code className="font-mono">knowledge_audit_logs</code>{" "}
+                  entries (document ID, actor ID, action, timestamp) are
+                  retained without document contents for administrative
+                  traceability.
+                </li>
+                <li>
+                  <strong className="font-semibold text-[#17212B]">
                     Deletion &amp; Legal Obligations:
                   </strong>{" "}
                   Note that database foreign keys on status and assignment audit
@@ -809,10 +853,11 @@ export default function PrivacyPolicyPage() {
                   <strong className="font-semibold text-[#17212B]">
                     External AI / LLM Provider:
                   </strong>{" "}
-                  When an LLM API key is configured, submitted ticket text is
-                  shared with the external AI provider (Google Gemini API) to
-                  perform classification, urgency scoring, and reply drafting as
-                  detailed in Section 6.
+                  When external AI API keys are configured, submitted ticket text,
+                  Knowledge Base document chunks (during indexing/re-indexing),
+                  knowledge search queries, and retrieved published excerpts (during
+                  RAG assistance) are shared with the external AI provider (Google
+                  Gemini API) as detailed in Section 6.
                 </li>
                 <li>
                   <strong className="font-semibold text-[#17212B]">

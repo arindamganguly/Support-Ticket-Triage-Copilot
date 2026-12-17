@@ -95,6 +95,29 @@ class Settings(BaseSettings):
         default=60, ge=5, le=86400, alias="SLA_CHECK_INTERVAL_SECONDS"
     )
 
+    # Knowledge Base & RAG settings
+    embedding_provider: str = Field(default="gemini", alias="EMBEDDING_PROVIDER")
+    embedding_model: str = Field(default="gemini-embedding-001", alias="EMBEDDING_MODEL")
+    embedding_api_key: str = Field(default="", alias="EMBEDDING_API_KEY")
+    knowledge_storage_dir: str = Field(
+        default="storage/knowledge_docs", alias="KNOWLEDGE_STORAGE_DIR"
+    )
+    knowledge_upload_max_mb: int = Field(
+        default=10, ge=1, le=50, alias="KNOWLEDGE_UPLOAD_MAX_MB"
+    )
+    knowledge_chunk_size: int = Field(
+        default=700, ge=100, le=2000, alias="KNOWLEDGE_CHUNK_SIZE"
+    )
+    knowledge_chunk_overlap: int = Field(
+        default=100, ge=0, le=500, alias="KNOWLEDGE_CHUNK_OVERLAP"
+    )
+    knowledge_retrieval_top_k: int = Field(
+        default=5, ge=1, le=20, alias="KNOWLEDGE_RETRIEVAL_TOP_K"
+    )
+    knowledge_similarity_threshold: float | None = Field(
+        default=None, ge=0.0, le=1.0, alias="KNOWLEDGE_SIMILARITY_THRESHOLD"
+    )
+
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
         env_file_encoding="utf-8",
@@ -115,6 +138,29 @@ class Settings(BaseSettings):
             key = self.gemini_api_key.strip()
             return bool(key) and key.lower() not in PLACEHOLDER_API_KEYS
         return False
+
+    @property
+    def resolved_embedding_api_key(self) -> str:
+        """Return configured embedding API key or reuse GEMINI_API_KEY when provider is gemini."""
+        explicit = self.embedding_api_key.strip()
+        if explicit and explicit.lower() not in PLACEHOLDER_API_KEYS:
+            return explicit
+        if self.embedding_provider.strip().lower() == "gemini" and self.has_valid_api_key:
+            return self.gemini_api_key.strip()
+        return ""
+
+    @property
+    def has_valid_embedding_key(self) -> bool:
+        """Return True when a non-placeholder embedding API key is available."""
+        return bool(self.resolved_embedding_api_key)
+
+    @property
+    def knowledge_storage_path(self) -> Path:
+        """Return resolved directory for uploaded Knowledge Base files (outside frontend)."""
+        raw = Path(self.knowledge_storage_dir.strip() or "storage/knowledge_docs")
+        if raw.is_absolute():
+            return raw
+        return BACKEND_DIR / raw
 
     @property
     def has_smtp_config(self) -> bool:

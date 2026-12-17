@@ -7,6 +7,7 @@ frontend/.env.local
 
 # Python
 backend/.venv/
+backend/storage/
 __pycache__/
 *.py[cod]
 *$py.class

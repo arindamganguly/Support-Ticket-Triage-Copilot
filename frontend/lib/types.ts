@@ -98,6 +98,7 @@ export interface HealthResponse {
 
 export interface TriageRequest {
   ticket_text: string;
+  use_knowledge_base?: boolean;
 }
 
 export interface TriageResponse {
@@ -114,6 +115,7 @@ export interface TriageResponse {
   provider: string;
   used_fallback: boolean;
   fallback_reason: string | null;
+  knowledge_assist?: KnowledgeAssistResponse | null;
 }
 
 export type SLAState = "on_track" | "at_risk" | "met" | "breached";
@@ -708,4 +710,118 @@ export interface SLAPerformanceResponse {
   first_response: SLATargetBreakdown;
   resolution: SLATargetBreakdown;
   by_urgency: SLAUrgencyBreakdownItem[];
+}
+
+export type KnowledgeDocumentStatus =
+  | "PROCESSING"
+  | "INDEXED"
+  | "PUBLISHED"
+  | "FAILED"
+  | "ARCHIVED";
+
+export type KnowledgeCategory =
+  | "FAQ"
+  | "Payments"
+  | "Account"
+  | "Technical"
+  | "Policy"
+  | "Other";
+
+export interface KnowledgeDocumentItem {
+  id: string;
+  title: string;
+  description: string | null;
+  category: KnowledgeCategory | null;
+  original_filename: string;
+  mime_type: string;
+  file_size: number;
+  status: KnowledgeDocumentStatus;
+  version: number;
+  published_version: number | null;
+  chunk_count: number;
+  embedding_provider: string | null;
+  embedding_model: string | null;
+  created_by_id: string;
+  created_by_name: string | null;
+  created_at: string;
+  updated_at: string;
+  published_at: string | null;
+  error_message: string | null;
+}
+
+export interface KnowledgeDocumentListResponse {
+  items: KnowledgeDocumentItem[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface KnowledgeDocumentPreviewResponse {
+  id: string;
+  title: string;
+  status: KnowledgeDocumentStatus;
+  version: number;
+  chunk_count: number;
+  total_characters: number;
+  truncated: boolean;
+  preview_text: string;
+}
+
+export interface UpdateKnowledgeDocumentRequest {
+  title: string;
+  description?: string | null;
+  category?: KnowledgeCategory | null;
+}
+
+export interface KnowledgeActionResponse {
+  message: string;
+  document: KnowledgeDocumentItem;
+}
+
+export interface KnowledgeDeleteResponse {
+  message: string;
+  document_id: string;
+}
+
+export interface KnowledgeSearchResultItem {
+  document_id: string;
+  title: string;
+  category: string | null;
+  chunk_id: string;
+  chunk_index: number;
+  page_number: number | null;
+  section_title: string | null;
+  excerpt: string;
+  score: number;
+}
+
+export interface KnowledgeSearchResponse {
+  query: string;
+  total: number;
+  embedding_provider: string;
+  items: KnowledgeSearchResultItem[];
+}
+
+export interface KnowledgeSourceReference {
+  document_id: string;
+  title: string;
+  category: string | null;
+  chunk_id: string;
+  page_number: number | null;
+  section_title: string | null;
+  excerpt: string;
+  score: number | null;
+}
+
+export interface KnowledgeAssistResponse {
+  ticket_id: string | null;
+  answer: string;
+  grounded: boolean;
+  insufficient_information: boolean;
+  sources: KnowledgeSourceReference[];
+  agent_note: string | null;
+  provider: string;
+  used_fallback: boolean;
+  embedding_provider: string;
 }

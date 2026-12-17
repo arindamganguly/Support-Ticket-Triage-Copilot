@@ -257,11 +257,15 @@ export async function fetchCurrentUser(): Promise<AuthMeResponse> {
 }
 
 export async function triageTicket(
-  ticketText: string
+  ticketText: string,
+  useKnowledgeBase = false
 ): Promise<TriageResponse> {
   return requestJson<TriageResponse>("/api/v1/triage", {
     method: "POST",
-    body: JSON.stringify({ ticket_text: ticketText }),
+    body: JSON.stringify({
+      ticket_text: ticketText,
+      use_knowledge_base: useKnowledgeBase,
+    }),
   });
 }
 
@@ -862,4 +866,178 @@ export async function downloadAnalyticsCsvReport(
     URL.revokeObjectURL(objectUrl);
   }
   return filename;
+}
+
+async function requestFormDataJson<T>(
+  path: string,
+  formData: FormData
+): Promise<T> {
+  const url = `${API_BASE_URL}${path}`;
+  const headers: Record<string, string> = {};
+  const csrf = getCsrfToken();
+  if (csrf) {
+    headers["X-CSRF-Token"] = csrf;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: formData,
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_BASE_URL}. Confirm the FastAPI server is running.`,
+      0
+    );
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  const payload = isJson ? await response.json().catch(() => null) : null;
+
+  if (!response.ok) {
+    if (response.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    let message = `Request failed with status ${response.status}.`;
+    const detail = payload?.detail;
+    if (typeof detail === "string") {
+      message = detail;
+    } else if (
+      detail &&
+      typeof detail === "object" &&
+      "message" in detail &&
+      typeof (detail as { message?: unknown }).message === "string"
+    ) {
+      message = (detail as { message: string }).message;
+    }
+    throw new ApiError(message, response.status, payload);
+  }
+
+  return payload as T;
+}
+
+export async function uploadKnowledgeDocument(params: {
+  file: File;
+  title: string;
+  description?: string;
+  category?: import("./types").KnowledgeCategory | "";
+}): Promise<import("./types").KnowledgeActionResponse> {
+  const formData = new FormData();
+  formData.append("file", params.file);
+  formData.append("title", params.title.trim());
+  if (params.description && params.description.trim()) {
+    formData.append("description", params.description.trim());
+  }
+  if (params.category) {
+    formData.append("category", params.category);
+  }
+  return requestFormDataJson<import("./types").KnowledgeActionResponse>(
+    "/api/v1/knowledge/documents",
+    formData
+  );
+}
+
+export async function fetchKnowledgeDocuments(params: {
+  page?: number;
+  pageSize?: number;
+  status?: import("./types").KnowledgeDocumentStatus | "";
+  category?: import("./types").KnowledgeCategory | "";
+  search?: string;
+}): Promise<import("./types").KnowledgeDocumentListResponse> {
+  const query = new URLSearchParams();
+  query.set("page", String(params.page ?? 1));
+  query.set("page_size", String(params.pageSize ?? 10));
+  if (params.status) query.set("status", params.status);
+  if (params.category) query.set("category", params.category);
+  if (params.search && params.search.trim()) {
+    query.set("search", params.search.trim());
+  }
+  return requestJson<import("./types").KnowledgeDocumentListResponse>(
+    `/api/v1/knowledge/documents?${query.toString()}`
+  );
+}
+
+export async function fetchKnowledgeDocumentPreview(
+  documentId: string
+): Promise<import("./types").KnowledgeDocumentPreviewResponse> {
+  return requestJson<import("./types").KnowledgeDocumentPreviewResponse>(
+    `/api/v1/knowledge/documents/${encodeURIComponent(documentId)}/preview`
+  );
+}
+
+export async function updateKnowledgeDocument(
+  documentId: string,
+  payload: import("./types").UpdateKnowledgeDocumentRequest
+): Promise<import("./types").KnowledgeActionResponse> {
+  return requestJson<import("./types").KnowledgeActionResponse>(
+    `/api/v1/knowledge/documents/${encodeURIComponent(documentId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function publishKnowledgeDocument(
+  documentId: string
+): Promise<import("./types").KnowledgeActionResponse> {
+  return requestJson<import("./types").KnowledgeActionResponse>(
+    `/api/v1/knowledge/documents/${encodeURIComponent(documentId)}/publish`,
+    { method: "POST" }
+  );
+}
+
+export async function archiveKnowledgeDocument(
+  documentId: string
+): Promise<import("./types").KnowledgeActionResponse> {
+  return requestJson<import("./types").KnowledgeActionResponse>(
+    `/api/v1/knowledge/documents/${encodeURIComponent(documentId)}/archive`,
+    { method: "POST" }
+  );
+}
+
+export async function reindexKnowledgeDocument(
+  documentId: string
+): Promise<import("./types").KnowledgeActionResponse> {
+  return requestJson<import("./types").KnowledgeActionResponse>(
+    `/api/v1/knowledge/documents/${encodeURIComponent(documentId)}/reindex`,
+    { method: "POST" }
+  );
+}
+
+export async function deleteKnowledgeDocument(
+  documentId: string
+): Promise<import("./types").KnowledgeDeleteResponse> {
+  return requestJson<import("./types").KnowledgeDeleteResponse>(
+    `/api/v1/knowledge/documents/${encodeURIComponent(documentId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function searchKnowledgeBase(params: {
+  q: string;
+  category?: import("./types").KnowledgeCategory | "";
+  limit?: number;
+}): Promise<import("./types").KnowledgeSearchResponse> {
+  const query = new URLSearchParams();
+  query.set("q", params.q.trim());
+  if (params.category) query.set("category", params.category);
+  if (params.limit) query.set("limit", String(params.limit));
+  return requestJson<import("./types").KnowledgeSearchResponse>(
+    `/api/v1/knowledge/search?${query.toString()}`
+  );
+}
+
+export async function assistTicketWithKnowledge(
+  ticketId: string
+): Promise<import("./types").KnowledgeAssistResponse> {
+  return requestJson<import("./types").KnowledgeAssistResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai/knowledge-assist`,
+    { method: "POST" }
+  );
 }

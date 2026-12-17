@@ -13,6 +13,7 @@ from app.api.routes import (
     auth,
     evaluation,
     health,
+    knowledge,
     notifications,
     sla,
     tickets,
@@ -62,7 +63,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "PATCH", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
         expose_headers=[
             "Content-Disposition",
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(admin.router, prefix=api_prefix)
     app.include_router(agent.router, prefix=api_prefix)
     app.include_router(analytics.router, prefix=api_prefix)
+    app.include_router(knowledge.router, prefix=api_prefix)
     app.include_router(sla.router, prefix=api_prefix)
     app.include_router(notifications.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)
