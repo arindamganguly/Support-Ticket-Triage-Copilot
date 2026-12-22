@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.schemas.knowledge import (
     KnowledgeActionResponse,
+    KnowledgeAssistRequest,
     KnowledgeAssistResponse,
     KnowledgeCategory,
     KnowledgeDeleteResponse,
@@ -43,6 +44,7 @@ from app.services.llm_provider import LLMProvider, create_llm_provider
 from app.services.rag_service import assist_existing_ticket_with_knowledge
 from app.services.ticket_history_service import TicketAccessDeniedError
 from app.services.ticket_lifecycle_service import LifecycleTicketNotFoundError
+from app.services.translation_service import LanguageValidationError
 from app.services.vector_search import search_published_knowledge
 
 router = APIRouter(tags=["knowledge"])
@@ -364,13 +366,14 @@ async def search_knowledge(
 )
 async def knowledge_assist_for_ticket(
     ticket_id: str,
+    payload: KnowledgeAssistRequest | None = Body(default=None),
     current_user: User = Depends(require_active_user),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
     embedding_provider: EmbeddingProvider = Depends(get_embedding_provider),
     llm_provider: LLMProvider | None = Depends(get_rag_llm_provider),
 ) -> KnowledgeAssistResponse:
-    """Retrieve published Knowledge Base sources and generate a grounded reply draft for a ticket."""
+    """Retrieve published Knowledge Base sources and generate a grounded multilingual reply draft."""
     try:
         return await assist_existing_ticket_with_knowledge(
             db,
@@ -379,7 +382,11 @@ async def knowledge_assist_for_ticket(
             settings=settings,
             llm_provider=llm_provider,
             embedding_provider=embedding_provider,
+            reply_language=payload.reply_language if payload else None,
+            use_knowledge_base=payload.use_knowledge_base if payload else True,
         )
+    except LanguageValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     except LifecycleTicketNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except TicketAccessDeniedError as exc:

@@ -45,8 +45,20 @@ export function KnowledgeAssistPanel({
           <span className="rounded border border-[#E4E7EC] bg-[#F7F8FA] px-2 py-0.5 text-[11px] text-[#667085]">
             Search: {assist.embedding_provider === "gemini" ? "Gemini Embeddings" : "Local Lexical Fallback"}
           </span>
+          {assist.reply_language_name && (
+            <span className="rounded border border-[#C5D7E5] bg-[#EEF4F8] px-2 py-0.5 text-[11px] font-medium text-[#1F4661]">
+              Reply: {assist.reply_language_name}
+            </span>
+          )}
         </div>
       </div>
+
+      {assist.cross_language_note && (
+        <div className="mt-3 flex items-start gap-2 rounded-md border border-[#E4E7EC] bg-[#F7F8FA] px-3 py-2 text-xs text-[#475467]">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#285779]" aria-hidden="true" />
+          <span>{assist.cross_language_note}</span>
+        </div>
+      )}
 
       {isInsufficient ? (
         <div className="mt-3 rounded-md border border-[#F5D0A9] bg-[#FEF6EE] px-3.5 py-2.5 text-xs text-[#B54708]">

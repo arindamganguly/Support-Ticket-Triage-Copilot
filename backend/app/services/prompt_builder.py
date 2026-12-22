@@ -47,10 +47,23 @@ Return ONLY valid JSON matching this exact schema:
 }"""
 
 
-def build_triage_prompt(ticket_text: str) -> tuple[str, str]:
+def build_triage_prompt(
+    ticket_text: str,
+    *,
+    reply_language_code: str | None = None,
+    reply_language_name: str | None = None,
+) -> tuple[str, str]:
     """Return (system_instruction, user_prompt) for triaging a support ticket."""
+    language_instruction = (
+        f"Draft `draft_reply` in {reply_language_name} ({reply_language_code}). "
+        if reply_language_name and reply_language_code
+        else "Draft `draft_reply` in the customer's language by default (matching the ticket's language). "
+    )
     user_prompt = (
-        "Analyze the following customer support ticket and return valid JSON matching the schema.\n\n"
+        "Analyze the following customer support ticket and return valid JSON matching the schema.\n"
+        f"{language_instruction}"
+        "Write `reason` and `suggested_next_step` concisely in English for support agents. "
+        "Preserve customer names, order/ticket IDs, emails, URLs, dates, and monetary values verbatim.\n\n"
         "--- BEGIN SUPPORT TICKET ---\n"
         f"{ticket_text}\n"
         "--- END SUPPORT TICKET ---"

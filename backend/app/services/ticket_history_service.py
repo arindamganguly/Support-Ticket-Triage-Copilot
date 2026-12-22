@@ -64,6 +64,9 @@ def save_triaged_ticket(
     ticket_text: str,
     analysis: TriageAnalysis,
     user_id: str,
+    detected_language_code: str | None = None,
+    detected_language_name: str | None = None,
+    language_detected_at: datetime | None = None,
 ) -> Ticket:
     """Persist a triaged ticket owned by user_id along with its initial OPEN status history."""
     now = datetime.now(timezone.utc)
@@ -82,6 +85,9 @@ def save_triaged_ticket(
         provider=analysis.provider,
         used_fallback=analysis.used_fallback,
         fallback_reason=analysis.fallback_reason,
+        detected_language_code=detected_language_code,
+        detected_language_name=detected_language_name,
+        language_detected_at=language_detected_at,
         created_at=now,
         updated_at=now,
     )
@@ -154,6 +160,8 @@ def list_ticket_history(
                 first_responded_at=_ensure_utc_optional(row.first_responded_at),
                 first_response_sla_state=first_resp_sla.state,
                 resolution_sla_state=res_sla.state,
+                detected_language_code=row.detected_language_code,
+                detected_language_name=row.detected_language_name,
             )
         )
 
@@ -224,4 +232,7 @@ def get_ticket_detail(
         first_response_sla_state=first_resp_sla.state,
         resolution_sla_state=res_sla.state,
         can_record_first_response=can_update,
+        detected_language_code=row.detected_language_code,
+        detected_language_name=row.detected_language_name,
+        language_detected_at=_ensure_utc_optional(row.language_detected_at),
     )

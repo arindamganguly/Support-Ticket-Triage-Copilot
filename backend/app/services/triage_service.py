@@ -188,6 +188,7 @@ def _parse_and_validate_llm_output(raw_text: str) -> LLMTriageOutput:
 def deterministic_fallback_triage(
     ticket_text: str,
     fallback_reason: str,
+    reply_language_code: str | None = None,
 ) -> TriageAnalysis:
     """Produce a transparent, deterministic triage result when an LLM is unavailable."""
     lowered = ticket_text.lower()
@@ -204,6 +205,37 @@ def deterministic_fallback_triage(
             if match:
                 scores[topic] += weight
                 matched_terms[topic].append(match.group(0))
+
+    multilingual_cues: list[tuple[TicketTopic, str, float]] = [
+        (TicketTopic.BILLING, "भुगतान", 2.6),
+        (TicketTopic.BILLING, "पेमेंट", 2.5),
+        (TicketTopic.BILLING, "रिफंड", 2.6),
+        (TicketTopic.BILLING, "पैसे कट", 2.6),
+        (TicketTopic.ORDER_DELIVERY, "ऑर्डर", 1.8),
+        (TicketTopic.ORDER_DELIVERY, "डिलीवरी", 2.5),
+        (TicketTopic.ACCOUNT_ACCESS, "लॉगिन", 2.5),
+        (TicketTopic.ACCOUNT_ACCESS, "पासवर्ड", 2.5),
+        (TicketTopic.CANCELLATION, "रद्द", 2.5),
+        (TicketTopic.BILLING, "পেমেন্ট", 2.6),
+        (TicketTopic.BILLING, "রিফান্ড", 2.6),
+        (TicketTopic.BILLING, "টাকা", 2.1),
+        (TicketTopic.ORDER_DELIVERY, "অর্ডার", 1.8),
+        (TicketTopic.ORDER_DELIVERY, "ডেলিভারি", 2.5),
+        (TicketTopic.ACCOUNT_ACCESS, "লগইন", 2.5),
+        (TicketTopic.ACCOUNT_ACCESS, "পাসওয়ার্ড", 2.5),
+        (TicketTopic.CANCELLATION, "বাতিল", 2.5),
+        (TicketTopic.BILLING, "reembolso", 2.5),
+        (TicketTopic.BILLING, "factura", 2.3),
+        (TicketTopic.BILLING, "cobro", 2.2),
+        (TicketTopic.BILLING, "remboursement", 2.5),
+        (TicketTopic.BILLING, "paiement", 2.2),
+        (TicketTopic.BILLING, "zahlung", 2.2),
+        (TicketTopic.BILLING, "rückerstattung", 2.5),
+    ]
+    for topic, token, weight in multilingual_cues:
+        if token in lowered:
+            scores[topic] += weight
+            matched_terms[topic].append(token)
 
     # Avoid misclassifying cancellation requests that mention "subscription" as billing
     if scores[TicketTopic.CANCELLATION] >= 2.0 and scores[TicketTopic.BILLING] < 2.0:
@@ -372,7 +404,34 @@ def deterministic_fallback_triage(
         ),
     }
 
-    if security_flag:
+    localized_replies = {
+        "hi": (
+            "संपर्क करने के लिए धन्यवाद। हमें आपका संदेश प्राप्त हो गया है और हमारी सहायता टीम "
+            "संबंधित विवरण की जांच कर रही है। कृपया इस थ्रेड में पासवर्ड या OTP साझा न करें।\n\n"
+            "सादर,\nसपोर्ट टीम"
+        ),
+        "bn": (
+            "যোগাযোগ করার জন্য ধন্যবাদ। আমরা আপনার বার্তাটি পেয়েছি এবং আমাদের সাপোর্ট টিম "
+            "বিষয়টি যাচাই করছে। নিরাপত্তার জন্য অনুগ্রহ করে এখানে পাসওয়ার্ড বা OTP দেবেন না।\n\n"
+            "ধন্যবাদ,\nসাপোর্ট টিম"
+        ),
+        "es": (
+            "Gracias por contactarnos. Hemos recibido su solicitud y nuestro equipo de soporte "
+            "está revisando los detalles para ayudarle.\n\nSaludos,\nEquipo de Soporte"
+        ),
+        "fr": (
+            "Merci de nous avoir contactés. Nous avons bien reçu votre demande et notre équipe "
+            "examine les détails afin de vous répondre rapidement.\n\nCordialement,\nÉquipe Support"
+        ),
+        "de": (
+            "Vielen Dank für Ihre Nachricht. Wir haben Ihre Anfrage erhalten und unser Support-Team "
+            "prüft die Details, um Ihnen weiterzuhelfen.\n\nMit freundlichen Grüßen,\nSupport-Team"
+        ),
+    }
+
+    if reply_language_code and reply_language_code in localized_replies:
+        draft_reply = localized_replies[reply_language_code]
+    elif security_flag:
         draft_reply = (
             "Hello,\n\n"
             "Thank you for alerting us right away. We take account security and privacy very "
@@ -411,7 +470,13 @@ class TriageService:
         self._settings = settings or get_settings()
         self._provider = provider if provider is not None else create_llm_provider(self._settings)
 
-    async def triage_ticket(self, ticket_text: str) -> TriageAnalysis:
+    async def triage_ticket(
+        self,
+        ticket_text: str,
+        *,
+        reply_language_code: str | None = None,
+        reply_language_name: str | None = None,
+    ) -> TriageAnalysis:
         """Triage a support ticket using the configured LLM or deterministic fallback."""
         cleaned_ticket = ticket_text.strip()
         if self._provider is None:
@@ -420,9 +485,14 @@ class TriageService:
                 fallback_reason=(
                     "No valid LLM API key is configured. Running deterministic demo fallback."
                 ),
+                reply_language_code=reply_language_code,
             )
 
-        system_instruction, user_prompt = build_triage_prompt(cleaned_ticket)
+        system_instruction, user_prompt = build_triage_prompt(
+            cleaned_ticket,
+            reply_language_code=reply_language_code,
+            reply_language_name=reply_language_name,
+        )
 
         try:
             raw_output = await self._provider.generate_json(system_instruction, user_prompt)
@@ -430,21 +500,25 @@ class TriageService:
             return deterministic_fallback_triage(
                 cleaned_ticket,
                 fallback_reason="LLM provider timed out. Used deterministic demo fallback.",
+                reply_language_code=reply_language_code,
             )
         except ProviderRateLimitError:
             return deterministic_fallback_triage(
                 cleaned_ticket,
                 fallback_reason="LLM provider rate limit reached. Used deterministic demo fallback.",
+                reply_language_code=reply_language_code,
             )
         except ProviderConfigError:
             return deterministic_fallback_triage(
                 cleaned_ticket,
                 fallback_reason="LLM provider credentials were rejected. Used deterministic demo fallback.",
+                reply_language_code=reply_language_code,
             )
         except LLMProviderError:
             return deterministic_fallback_triage(
                 cleaned_ticket,
                 fallback_reason="LLM provider request failed. Used deterministic demo fallback.",
+                reply_language_code=reply_language_code,
             )
 
         parsed_output: LLMTriageOutput | None = None
@@ -470,6 +544,7 @@ class TriageService:
                     fallback_reason=(
                         "LLM output failed schema validation after retry. Used deterministic demo fallback."
                     ),
+                    reply_language_code=reply_language_code,
                 )
 
         # Enforce security/privacy and low-confidence human review guardrails

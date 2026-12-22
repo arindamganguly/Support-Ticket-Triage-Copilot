@@ -149,6 +149,13 @@ class LLMRAGOutput(BaseModel):
     agent_note: str | None = Field(default=None, max_length=800)
 
 
+class KnowledgeAssistRequest(BaseModel):
+    """Optional parameters for generating a ticket reply with or without Knowledge Base RAG."""
+
+    reply_language: str | None = Field(default=None, max_length=16)
+    use_knowledge_base: bool = Field(default=True)
+
+
 class KnowledgeAssistResponse(BaseModel):
     """Source-grounded reply draft and citation metadata returned to Agents/Admins."""
 
@@ -161,3 +168,6 @@ class KnowledgeAssistResponse(BaseModel):
     provider: str
     used_fallback: bool
     embedding_provider: str
+    reply_language: str | None = None
+    reply_language_name: str | None = None
+    cross_language_note: str | None = None

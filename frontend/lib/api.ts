@@ -258,14 +258,23 @@ export async function fetchCurrentUser(): Promise<AuthMeResponse> {
 
 export async function triageTicket(
   ticketText: string,
-  useKnowledgeBase = false
+  useKnowledgeBase = false,
+  replyLanguage?: string
 ): Promise<TriageResponse> {
+  const payload: {
+    ticket_text: string;
+    use_knowledge_base: boolean;
+    reply_language?: string;
+  } = {
+    ticket_text: ticketText,
+    use_knowledge_base: useKnowledgeBase,
+  };
+  if (replyLanguage && replyLanguage.trim()) {
+    payload.reply_language = replyLanguage.trim();
+  }
   return requestJson<TriageResponse>("/api/v1/triage", {
     method: "POST",
-    body: JSON.stringify({
-      ticket_text: ticketText,
-      use_knowledge_base: useKnowledgeBase,
-    }),
+    body: JSON.stringify(payload),
   });
 }
 
@@ -1034,10 +1043,56 @@ export async function searchKnowledgeBase(params: {
 }
 
 export async function assistTicketWithKnowledge(
-  ticketId: string
+  ticketId: string,
+  options?: { replyLanguage?: string; useKnowledgeBase?: boolean }
 ): Promise<import("./types").KnowledgeAssistResponse> {
+  const body =
+    options && (options.replyLanguage || options.useKnowledgeBase !== undefined)
+      ? JSON.stringify({
+          ...(options.replyLanguage
+            ? { reply_language: options.replyLanguage }
+            : {}),
+          ...(options.useKnowledgeBase !== undefined
+            ? { use_knowledge_base: options.useKnowledgeBase }
+            : {}),
+        })
+      : undefined;
+
   return requestJson<import("./types").KnowledgeAssistResponse>(
     `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai/knowledge-assist`,
+    {
+      method: "POST",
+      ...(body ? { body } : {}),
+    }
+  );
+}
+
+export async function fetchSupportedLanguages(): Promise<
+  import("./types").SupportedLanguagesResponse
+> {
+  return requestJson<import("./types").SupportedLanguagesResponse>(
+    "/api/v1/languages"
+  );
+}
+
+export async function detectTicketLanguage(
+  ticketId: string
+): Promise<import("./types").LanguageDetectionResponse> {
+  return requestJson<import("./types").LanguageDetectionResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/detect-language`,
     { method: "POST" }
+  );
+}
+
+export async function translateTicket(
+  ticketId: string,
+  payload: { target_language: string; source_language?: string }
+): Promise<import("./types").TicketTranslationResponse> {
+  return requestJson<import("./types").TicketTranslationResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/translate`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
   );
 }

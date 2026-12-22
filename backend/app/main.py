@@ -14,6 +14,7 @@ from app.api.routes import (
     evaluation,
     health,
     knowledge,
+    multilingual,
     notifications,
     sla,
     tickets,
@@ -124,6 +125,7 @@ def create_app() -> FastAPI:
     app.include_router(agent.router, prefix=api_prefix)
     app.include_router(analytics.router, prefix=api_prefix)
     app.include_router(knowledge.router, prefix=api_prefix)
+    app.include_router(multilingual.router, prefix=api_prefix)
     app.include_router(sla.router, prefix=api_prefix)
     app.include_router(notifications.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)
