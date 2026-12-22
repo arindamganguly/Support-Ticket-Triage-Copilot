@@ -114,6 +114,8 @@ class TicketHistoryItem(BaseModel):
     first_responded_at: datetime | None = None
     first_response_sla_state: SLAState | None = None
     resolution_sla_state: SLAState | None = None
+    detected_language_code: str | None = None
+    detected_language_name: str | None = None
 
 
 class TicketHistoryListResponse(BaseModel):
@@ -156,3 +158,6 @@ class TicketDetailResponse(BaseModel):
     first_response_sla_state: SLAState | None = None
     resolution_sla_state: SLAState | None = None
     can_record_first_response: bool = False
+    detected_language_code: str | None = None
+    detected_language_name: str | None = None
+    language_detected_at: datetime | None = None

@@ -670,6 +670,31 @@ export default function PrivacyPolicyPage() {
                 </li>
                 <li>
                   <strong className="font-semibold text-[#17212B]">
+                    Multilingual Language Detection &amp; On-Demand Translation:
+                  </strong>{" "}
+                  Incoming tickets may undergo language detection via{" "}
+                  <code className="font-mono">POST /api/v1/triage</code> or{" "}
+                  <code className="font-mono">
+                    POST /api/v1/tickets/&#123;ticket_id&#125;/detect-language
+                  </code>
+                  , and authorized staff may request on-demand translation via{" "}
+                  <code className="font-mono">
+                    POST /api/v1/tickets/&#123;ticket_id&#125;/translate
+                  </code>{" "}
+                  or draft replies in a selected customer language. When{" "}
+                  <code className="font-mono">GEMINI_API_KEY</code> is configured,
+                  ticket text is sent to the configured Gemini LLM for detection,
+                  faithful translation, or multilingual reply drafting. Original
+                  ticket text is always preserved verbatim; PostgreSQL stores only
+                  <code className="font-mono">detected_language_code</code>,{" "}
+                  <code className="font-mono">detected_language_name</code>, and{" "}
+                  <code className="font-mono">language_detected_at</code> (ad-hoc
+                  agent translations are returned on demand and not permanently
+                  stored in PostgreSQL). Without an API key, script-level detection
+                  runs locally and live translation is unavailable.
+                </li>
+                <li>
+                  <strong className="font-semibold text-[#17212B]">
                     Deterministic Fallback Mode:
                   </strong>{" "}
                   When no external LLM API key is configured—or if the external

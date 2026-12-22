@@ -7,7 +7,6 @@ import {
   AlertCircle,
   ArrowLeft,
   BookOpen,
-  FileText,
   Loader2,
   SearchX,
   Sparkles,
@@ -17,15 +16,30 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { KnowledgeAssistPanel } from "@/components/knowledge-base/KnowledgeAssistPanel";
 import { ReplyEditor } from "@/components/reply-editor";
 import { SlaOverview } from "@/components/sla/SlaOverview";
+import { TicketLanguagePanel } from "@/components/tickets/TicketLanguagePanel";
 import { TicketLifecyclePanel } from "@/components/tickets/TicketLifecyclePanel";
 import { TriageResultCard } from "@/components/triage-result-card";
 import { InlineAlert } from "@/components/ui/feedback";
 import {
   ApiError,
   assistTicketWithKnowledge,
+  fetchSupportedLanguages,
   fetchTicketById,
 } from "@/lib/api";
-import { KnowledgeAssistResponse, TicketDetailResponse } from "@/lib/types";
+import {
+  KnowledgeAssistResponse,
+  SupportedLanguageItem,
+  TicketDetailResponse,
+} from "@/lib/types";
+
+const FALLBACK_LANGUAGES: SupportedLanguageItem[] = [
+  { code: "en", name: "English", native_name: "English" },
+  { code: "hi", name: "Hindi", native_name: "हिन्दी" },
+  { code: "bn", name: "Bengali", native_name: "বাংলা" },
+  { code: "es", name: "Spanish", native_name: "Español" },
+  { code: "fr", name: "French", native_name: "Français" },
+  { code: "de", name: "German", native_name: "Deutsch" },
+];
 
 export default function TicketDetailPage() {
   return (
@@ -70,15 +84,49 @@ function TicketDetailContent() {
   const [kbLoading, setKbLoading] = useState(false);
   const [kbError, setKbError] = useState<string | null>(null);
   const [draftOverride, setDraftOverride] = useState<string | null>(null);
+  const [supportedLanguages, setSupportedLanguages] =
+    useState<SupportedLanguageItem[]>(FALLBACK_LANGUAGES);
+  const [replyLanguage, setReplyLanguage] = useState<string>("en");
+  const [useKnowledgeBase, setUseKnowledgeBase] = useState<boolean>(true);
+
+  useEffect(() => {
+    let active = true;
+    fetchSupportedLanguages()
+      .then((res) => {
+        if (active && res.languages.length > 0) {
+          setSupportedLanguages(res.languages);
+        }
+      })
+      .catch(() => {
+        // Retain static fallback list if languages endpoint fails
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      ticket?.detected_language_code &&
+      supportedLanguages.some((l) => l.code === ticket.detected_language_code)
+    ) {
+      setReplyLanguage(ticket.detected_language_code);
+    } else if (ticket) {
+      setReplyLanguage("en");
+    }
+  }, [ticket?.ticket_id, ticket?.detected_language_code, supportedLanguages, ticket]);
 
   async function handleGenerateWithSources() {
     if (!ticket || kbLoading) return;
     setKbLoading(true);
     setKbError(null);
     try {
-      const assist = await assistTicketWithKnowledge(ticket.ticket_id);
+      const assist = await assistTicketWithKnowledge(ticket.ticket_id, {
+        replyLanguage,
+        useKnowledgeBase,
+      });
       setKnowledgeAssist(assist);
-      if (assist.grounded && !assist.insufficient_information) {
+      if (assist.answer && (assist.grounded || !useKnowledgeBase)) {
         setDraftOverride(assist.answer);
       }
     } catch (err) {
@@ -197,29 +245,33 @@ function TicketDetailContent() {
       ) : ticket ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
           <div className="space-y-6 lg:col-span-5">
-            <section
-              aria-labelledby="saved-ticket-text-heading"
-              className="rounded-lg border border-[#E4E7EC] bg-white p-5"
-            >
-              <div className="flex items-center gap-2">
-                <FileText
-                  className="h-4 w-4 text-[#285779]"
-                  aria-hidden="true"
-                />
-                <h1
-                  id="saved-ticket-text-heading"
-                  className="text-base font-semibold text-[#17212B]"
-                >
-                  Original Customer Ticket
-                </h1>
-              </div>
-              <p className="mt-1 text-xs text-[#667085]">
-                Stored verbatim when this ticket was analyzed.
-              </p>
-              <div className="mt-4 whitespace-pre-wrap rounded-md border border-[#E4E7EC] bg-[#F7F8FA] p-4 text-sm leading-relaxed text-[#17212B]">
-                {ticket.ticket_text}
-              </div>
-            </section>
+            <TicketLanguagePanel
+              ticketId={ticket.ticket_id}
+              originalText={ticket.ticket_text}
+              detectedCode={ticket.detected_language_code}
+              detectedName={ticket.detected_language_name}
+              languages={supportedLanguages}
+              onDetected={(res) => {
+                setTicket((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        detected_language_code: res.language_code,
+                        detected_language_name: res.language_name,
+                        language_detected_at: res.detected_at,
+                        language_uncertain: res.uncertain,
+                      }
+                    : prev
+                );
+                if (
+                  res.supported &&
+                  res.language_code &&
+                  supportedLanguages.some((l) => l.code === res.language_code)
+                ) {
+                  setReplyLanguage(res.language_code);
+                }
+              }}
+            />
 
             <TicketLifecyclePanel
               ticketId={ticket.ticket_id}
@@ -256,10 +308,10 @@ function TicketDetailContent() {
                   />
                   <div>
                     <h3 className="text-sm font-semibold text-[#17212B]">
-                      Knowledge Base Assistance
+                      Multilingual Reply &amp; Knowledge Assistance
                     </h3>
                     <p className="text-xs text-[#667085]">
-                      Retrieve approved Knowledge Base documents and generate a citation-backed draft reply.
+                      Draft a customer-ready reply in the selected language, grounded in published Knowledge Base sources.
                     </p>
                   </div>
                 </div>
@@ -275,15 +327,53 @@ function TicketDetailContent() {
                     <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   )}
                   <span>
-                    {kbLoading ? "Searching Sources..." : "Generate with Sources"}
+                    {kbLoading
+                      ? "Generating Draft..."
+                      : useKnowledgeBase
+                        ? "Generate with Sources"
+                        : "Generate Reply"}
                   </span>
                 </button>
               </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#E4E7EC] pt-3">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="ticket-reply-language"
+                    className="text-xs font-medium text-[#17212B]"
+                  >
+                    Reply language
+                  </label>
+                  <select
+                    id="ticket-reply-language"
+                    value={replyLanguage}
+                    onChange={(e) => setReplyLanguage(e.target.value)}
+                    className="rounded-md border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs text-[#17212B] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
+                  >
+                    {supportedLanguages.map((lang) => (
+                      <option key={lang.code} value={lang.code}>
+                        {lang.name} ({lang.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <label className="flex cursor-pointer items-center gap-2 text-xs text-[#475467]">
+                  <input
+                    type="checkbox"
+                    checked={useKnowledgeBase}
+                    onChange={(e) => setUseKnowledgeBase(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-[#D0D5DD] text-[#285779] focus:ring-[#285779]"
+                  />
+                  <span>Ground reply with Knowledge Base</span>
+                </label>
+              </div>
+
               {kbError && (
                 <div className="mt-3">
                   <InlineAlert
                     variant="error"
-                    title="Knowledge Base lookup failed"
+                    title="Reply generation failed"
                     message={kbError}
                   />
                 </div>

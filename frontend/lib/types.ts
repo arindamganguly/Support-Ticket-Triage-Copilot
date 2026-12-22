@@ -99,6 +99,7 @@ export interface HealthResponse {
 export interface TriageRequest {
   ticket_text: string;
   use_knowledge_base?: boolean;
+  reply_language?: string;
 }
 
 export interface TriageResponse {
@@ -116,6 +117,10 @@ export interface TriageResponse {
   used_fallback: boolean;
   fallback_reason: string | null;
   knowledge_assist?: KnowledgeAssistResponse | null;
+  detected_language_code?: string | null;
+  detected_language_name?: string | null;
+  language_detected_at?: string | null;
+  language_uncertain?: boolean;
 }
 
 export type SLAState = "on_track" | "at_risk" | "met" | "breached";
@@ -140,6 +145,8 @@ export interface TicketHistoryItem {
   first_responded_at?: string | null;
   first_response_sla_state?: SLAState | null;
   resolution_sla_state?: SLAState | null;
+  detected_language_code?: string | null;
+  detected_language_name?: string | null;
 }
 
 export interface TicketHistoryListResponse {
@@ -343,6 +350,8 @@ export interface AdminTicketItem {
   first_responded_at?: string | null;
   first_response_sla_state?: SLAState | null;
   resolution_sla_state?: SLAState | null;
+  detected_language_code?: string | null;
+  detected_language_name?: string | null;
 }
 
 export interface AdminTicketsListResponse {
@@ -406,6 +415,8 @@ export interface AgentTicketItem {
   first_responded_at?: string | null;
   first_response_sla_state?: SLAState | null;
   resolution_sla_state?: SLAState | null;
+  detected_language_code?: string | null;
+  detected_language_name?: string | null;
 }
 
 export interface AgentTicketsListResponse {
@@ -824,4 +835,43 @@ export interface KnowledgeAssistResponse {
   provider: string;
   used_fallback: boolean;
   embedding_provider: string;
+  reply_language?: string | null;
+  reply_language_name?: string | null;
+  cross_language_note?: string | null;
+}
+
+export interface SupportedLanguageItem {
+  code: string;
+  name: string;
+  native_name: string;
+}
+
+export interface SupportedLanguagesResponse {
+  languages: SupportedLanguageItem[];
+  translation_provider_configured: boolean;
+  note: string;
+}
+
+export interface LanguageDetectionResponse {
+  ticket_id: string;
+  language_code: string | null;
+  language_name: string | null;
+  uncertain: boolean;
+  supported: boolean;
+  confidence: number | null;
+  detected_at: string;
+  provider: string;
+  note: string | null;
+}
+
+export interface TicketTranslationResponse {
+  ticket_id: string;
+  source_language: string | null;
+  source_language_name: string | null;
+  target_language: string;
+  target_language_name: string;
+  translated_text: string;
+  uncertain: boolean;
+  ambiguity_note: string | null;
+  provider: string;
 }

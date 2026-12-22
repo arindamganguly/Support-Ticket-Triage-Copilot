@@ -280,6 +280,19 @@ npm run build
 
 ---
 
+## Multilingual AI Support & Translation (Day 10)
+
+- **Configured Languages ([languages.py](file:///Users/arindamganguly/Desktop/Support-Ticket-Triage-Copilot/backend/app/core/languages.py)):** English (`en`), Hindi (`hi`), Bengali (`bn`), Spanish (`es`), French (`fr`), and German (`de`).
+- **Database Migration (`0010_multilingual_ticket_fields`):** Adds `detected_language_code`, `detected_language_name`, and `language_detected_at` to `tickets` without modifying `ticket_text`. On-demand agent translations are returned dynamically without overwriting or duplicating the original customer message.
+- **API Endpoints (`/api/v1`):**
+  - `GET /api/v1/languages` — lists supported languages and whether a live translation provider (`GEMINI_API_KEY`) is configured.
+  - `POST /api/v1/tickets/{ticket_id}/detect-language` — detects/refreshes language metadata with explicit `uncertain` / `supported` indicators (never fabricates confidence).
+  - `POST /api/v1/tickets/{ticket_id}/translate` — translates ticket text on demand (`{"target_language": "en"}`) preserving names, IDs, URLs, dates, and monetary values (`503` if no `GEMINI_API_KEY` is configured).
+  - `POST /api/v1/tickets/{ticket_id}/ai/knowledge-assist` & `POST /api/v1/triage` — accept optional `reply_language` (defaulting to detected customer language) and `use_knowledge_base`, keeping Day 9 RAG source citations and insufficient-context abstention.
+- **Multilingual & Cross-Language RAG Limitations:** Full translation requires `GEMINI_API_KEY` (`LLM_MODEL`). In local fallback mode (`local_lexical_fallback` + no LLM key), Devanagari/Bengali/Latin script detection and localized safe reply acknowledgements work offline, but live translation (`503`) and cross-language lexical KB matching between non-English tickets and English documents require an active LLM/embedding provider key.
+
+---
+
 ## Known Limitations
 
 - **Email OTP Scope:** Email OTP confirms access to an email inbox; it does not prove legal identity and is not multi-factor authentication (2FA).

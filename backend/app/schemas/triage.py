@@ -108,6 +108,11 @@ class TriageRequest(BaseModel):
         default=False,
         description="When true, retrieve published Knowledge Base chunks to ground the suggested reply.",
     )
+    reply_language: str | None = Field(
+        default=None,
+        max_length=16,
+        description="Optional ISO 639-1 code for the suggested reply (defaults to detected customer language).",
+    )
 
     @field_validator("ticket_text")
     @classmethod
@@ -153,3 +158,7 @@ class TriageResponse(TriageAnalysis):
     ticket_id: str
     created_at: datetime
     knowledge_assist: KnowledgeAssistResponse | None = None
+    detected_language_code: str | None = None
+    detected_language_name: str | None = None
+    language_detected_at: datetime | None = None
+    language_uncertain: bool = False

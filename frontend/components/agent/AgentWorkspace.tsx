@@ -57,6 +57,7 @@ export function AgentWorkspace() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [useKnowledgeBase, setUseKnowledgeBase] = useState(true);
+  const [replyLanguage, setReplyLanguage] = useState("");
   const [activeDraftOverride, setActiveDraftOverride] = useState<string | null>(null);
   const [result, setResult] = useState<TriageResponse | null>(null);
   const [samplesOpen, setSamplesOpen] = useState(false);
@@ -173,7 +174,11 @@ export function AgentWorkspace() {
     setIsSubmitting(true);
 
     try {
-      const response = await triageTicket(trimmed, useKnowledgeBase);
+      const response = await triageTicket(
+        trimmed,
+        useKnowledgeBase,
+        replyLanguage || undefined
+      );
       setResult(response);
       void loadRecentTickets();
     } catch (err) {
@@ -275,7 +280,7 @@ export function AgentWorkspace() {
             isSubmitting={isSubmitting}
           />
 
-          <div className="rounded-lg border border-[#E4E7EC] bg-white px-4 py-3">
+          <div className="space-y-3 rounded-lg border border-[#E4E7EC] bg-white px-4 py-3">
             <label className="flex cursor-pointer items-start gap-2.5">
               <input
                 type="checkbox"
@@ -293,6 +298,29 @@ export function AgentWorkspace() {
                 </span>
               </span>
             </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E4E7EC] pt-2.5">
+              <label
+                htmlFor="workspace-reply-language"
+                className="text-xs font-medium text-[#17212B]"
+              >
+                Suggested reply language
+              </label>
+              <select
+                id="workspace-reply-language"
+                value={replyLanguage}
+                onChange={(e) => setReplyLanguage(e.target.value)}
+                className="rounded-md border border-[#D0D5DD] bg-white px-2.5 py-1 text-xs text-[#17212B] focus:border-[#285779] focus:outline-none focus:ring-2 focus:ring-[#285779]/20"
+              >
+                <option value="">Auto (Customer&apos;s language)</option>
+                <option value="en">English (en)</option>
+                <option value="hi">Hindi (hi)</option>
+                <option value="bn">Bengali (bn)</option>
+                <option value="es">Spanish (es)</option>
+                <option value="fr">French (fr)</option>
+                <option value="de">German (de)</option>
+              </select>
+            </div>
           </div>
 
           {apiError && (

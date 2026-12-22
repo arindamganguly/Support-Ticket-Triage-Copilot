@@ -6,6 +6,7 @@ import {
   Clock,
   Cpu,
   Info,
+  Languages,
   ShieldAlert,
 } from "lucide-react";
 import { TicketDetailResponse, TriageResponse } from "@/lib/types";
@@ -57,6 +58,24 @@ export function TriageResultCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(result.detected_language_name || result.language_uncertain) && (
+            <span
+              className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-medium ${
+                result.language_uncertain
+                  ? "border-[#F5D0A9] bg-[#FEF6EE] text-[#B54708]"
+                  : "border-[#C5D7E5] bg-[#EEF4F8] text-[#1F4661]"
+              }`}
+            >
+              <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {result.language_uncertain
+                  ? result.detected_language_name
+                    ? `${result.detected_language_name} (uncertain)`
+                    : "Language not confidently detected"
+                  : result.detected_language_name}
+              </span>
+            </span>
+          )}
           {showHistoryLink && (
             <Link
               href={`/history/${encodeURIComponent(result.ticket_id)}`}
