@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import hashlib
 import json
 import math
 
@@ -26,6 +27,9 @@ class RetrievedChunkMatch:
     excerpt: str
     score: float
     embedding_provider: str
+    document_version: int | None = None
+    content_fingerprint: str | None = None
+    retrieval_rank: int | None = None
 
 
 def build_excerpt(content: str, max_length: int = 260) -> str:
@@ -100,11 +104,35 @@ def search_published_chunks_by_vector(
                     excerpt=build_excerpt(chunk.content),
                     score=round(score, 4),
                     embedding_provider=chunk.embedding_provider,
+                    document_version=chunk.document_version,
+                    content_fingerprint=hashlib.sha256(
+                        chunk.content.encode("utf-8")
+                    ).hexdigest(),
                 )
             )
 
     scored.sort(key=lambda item: (-item.score, item.chunk_index, item.document_id))
-    return scored[:top_k]
+    ranked: list[RetrievedChunkMatch] = []
+    for idx, item in enumerate(scored[:top_k], start=1):
+        ranked.append(
+            RetrievedChunkMatch(
+                document_id=item.document_id,
+                title=item.title,
+                category=item.category,
+                chunk_id=item.chunk_id,
+                chunk_index=item.chunk_index,
+                page_number=item.page_number,
+                section_title=item.section_title,
+                content=item.content,
+                excerpt=item.excerpt,
+                score=item.score,
+                embedding_provider=item.embedding_provider,
+                document_version=item.document_version,
+                content_fingerprint=item.content_fingerprint,
+                retrieval_rank=idx,
+            )
+        )
+    return ranked
 
 
 async def search_published_knowledge(

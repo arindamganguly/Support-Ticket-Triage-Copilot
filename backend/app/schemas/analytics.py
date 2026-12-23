@@ -220,3 +220,86 @@ class SLAPerformanceResponse(BaseModel):
     first_response: SLATargetBreakdown
     resolution: SLATargetBreakdown
     by_urgency: list[SLAUrgencyBreakdownItem]
+
+
+class FeedbackQualityAppliedFilters(AnalyticsAppliedFilters):
+    """Echo of validated server-side filters applied to feedback & quality analytics."""
+
+    language: str | None = None
+    provider: str | None = None
+    review_type: str | None = None
+
+
+class RatingBucketItem(BaseModel):
+    """Count and share for one 1-5 rating score."""
+
+    rating: int
+    label: str
+    count: int
+    percentage: float
+
+
+class CustomerSatisfactionMetrics(BaseModel):
+    """Customer satisfaction aggregates strictly separate from internal AI evaluations."""
+
+    submission_count: int
+    average_rating: float | None = None
+    rating_distribution: list[RatingBucketItem]
+    eligible_opportunity_count: int
+    responded_opportunity_count: int
+    response_rate: float | None = None
+
+
+class DimensionRubricAverage(BaseModel):
+    """Average human quality score and sample size for a single rubric dimension."""
+
+    dimension: str
+    label: str
+    average: float | None = None
+    count: int
+
+
+class AIQualityMetrics(BaseModel):
+    """Internal agent usage, triage correctness, and human rubric quality aggregates."""
+
+    total_usage_reviews: int
+    used_as_generated_count: int
+    edited_count: int
+    rejected_count: int
+    used_as_generated_rate: float | None = None
+    edited_rate: float | None = None
+    rejected_rate: float | None = None
+    usefulness_rating_count: int
+    average_usefulness_rating: float | None = None
+
+    total_triage_reviews: int
+    category_yes_count: int
+    category_no_count: int
+    category_unsure_count: int
+    category_missing_count: int
+    category_decided_count: int
+    category_correctness_rate: float | None = None
+
+    urgency_yes_count: int
+    urgency_no_count: int
+    urgency_unsure_count: int
+    urgency_missing_count: int
+    urgency_decided_count: int
+    urgency_correctness_rate: float | None = None
+
+    total_quality_reviews: int
+    pass_count: int
+    needs_improvement_count: int
+    fail_count: int
+    rubric_dimensions: list[DimensionRubricAverage]
+
+
+class FeedbackQualityAnalyticsResponse(BaseModel):
+    """Separated Customer Satisfaction & Internal AI Quality analytics response."""
+
+    period: AnalyticsPeriod
+    scope: str
+    filters: FeedbackQualityAppliedFilters
+    customer_satisfaction: CustomerSatisfactionMetrics
+    ai_quality: AIQualityMetrics
+    metric_notes: list[str] = Field(default_factory=list)

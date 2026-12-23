@@ -63,13 +63,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const isPublicRoute = PUBLIC_PATHS.has(pathname);
+  const isPublicFeedbackRoute = pathname.startsWith("/feedback/");
+  const isPublicRoute = PUBLIC_PATHS.has(pathname) || isPublicFeedbackRoute;
   const isAuthenticated =
     status === "authenticated" && user !== null && user.is_verified && user.is_active;
   const isAdmin = user?.role === "admin";
   const workspaceHome = isAdmin ? "/admin" : "/dashboard";
 
   useEffect(() => {
+    if (isPublicFeedbackRoute) return;
     let active = true;
     fetchHealth()
       .then((res) => {
@@ -84,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isPublicFeedbackRoute]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -127,6 +129,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       : health.provider_configured
         ? "border-[#ABEFC6] bg-[#ECFDF3] text-[#067647]"
         : "border-[#FEDF89] bg-[#FFFAEB] text-[#B54708]";
+
+  if (isPublicFeedbackRoute) {
+    return <div className="min-h-screen bg-[#F7F8FA]">{children}</div>;
+  }
 
   if (isPublicRoute || !isAuthenticated) {
     return (

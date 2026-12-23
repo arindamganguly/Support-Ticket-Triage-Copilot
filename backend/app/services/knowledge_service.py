@@ -5,10 +5,11 @@ import math
 from pathlib import Path
 import uuid
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
+from app.models.ai_generation_source import AIGenerationSource
 from app.models.knowledge_audit_log import KnowledgeAuditLog
 from app.models.knowledge_chunk import KnowledgeChunk
 from app.models.knowledge_document import KnowledgeDocument
@@ -713,6 +714,11 @@ def delete_knowledge_document(
     )
     db.execute(
         delete(KnowledgeChunk).where(KnowledgeChunk.document_id == document_id)
+    )
+    db.execute(
+        update(AIGenerationSource)
+        .where(AIGenerationSource.knowledge_document_id == document_id)
+        .values(knowledge_document_id=None)
     )
     db.delete(doc)
     db.commit()

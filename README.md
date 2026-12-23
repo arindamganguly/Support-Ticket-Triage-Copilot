@@ -293,6 +293,41 @@ npm run build
 
 ---
 
+## Customer Feedback & AI Quality Evaluation (Day 11)
+
+- **Strictly Separated Feedback Channels:**
+  - **Customer Satisfaction (CSAT):** One-time public links (`secrets.token_urlsafe(32)`, stored only as keyed HMAC-SHA256 `token_hash` in `ticket_feedback_tokens`) can be generated/regenerated/revoked by Admins or assigned Agents for `resolved` or `closed` tickets (`FEEDBACK_TOKEN_EXPIRY_DAYS=30`). Public `/feedback/{token}` accepts 1–5 star ratings and optional bounded comments (`FEEDBACK_COMMENT_MAX_LENGTH=1000`) without exposing ticket/customer/staff data and is automatically invalidated if the ticket is reopened.
+  - **Internal AI Quality Evaluation:** Immutable versioned AI snapshots (`ai_outputs`: `triage_analysis` and `reply_draft`) remain unchanged even when agents edit replies. Staff record `agent_usage` (`used_as_generated`, `edited`, `rejected` + optional 1–5 usefulness), `triage_review` (`category_correct` / `urgency_correct`: `yes`/`no`/`unsure`), and Admin-only 5-dimension `human_quality_review` (`PASS`/`NEEDS_IMPROVEMENT`/`FAIL`) in `ai_output_reviews`.
+- **Database Migration (`0011_feedback_ai_quality`):** Creates `ai_outputs`, `ticket_feedback_tokens`, `customer_ticket_feedback`, `ai_output_reviews`, and `ticket_audit_events`, and safely backfills existing `tickets` rows into initial immutable `ai_outputs` snapshots.
+- **API Endpoints (`/api/v1`):**
+  - `POST /tickets/{ticket_id}/feedback-link`, `GET /tickets/{ticket_id}/feedback`, `DELETE /tickets/{ticket_id}/feedback-link`
+  - `GET /public/feedback/{token}`, `POST /public/feedback/{token}` (rate-limited public endpoints)
+  - `GET /tickets/{ticket_id}/ai-outputs`, `POST /tickets/{ticket_id}/ai-outputs/{output_id}/usage-review`, `POST /tickets/{ticket_id}/ai-outputs/{output_id}/triage-review`, `POST /tickets/{ticket_id}/ai-outputs/{output_id}/quality-review`, `GET /tickets/{ticket_id}/ai-outputs/{output_id}/reviews`
+  - `GET /admin/analytics/feedback-quality`, `GET /agent/analytics/feedback-quality`
+- **Documented Metric Formulas & Denominators:**
+  - `response_rate` = `responded_opportunity_count / eligible_opportunity_count` (distinct tickets with a generated feedback token in scope that received submitted customer feedback).
+  - `acceptance_rate` = `used_as_generated_count / total_reviewed_drafts`; `edit_rate` = `edited_count / total_reviewed_drafts`; `rejection_rate` = `rejected_count / total_reviewed_drafts`.
+  - `category_accuracy_rate` = `category_yes_count / (category_yes_count + category_no_count)` and `urgency_accuracy_rate` = `urgency_yes_count / (urgency_yes_count + urgency_no_count)` (excluding `unsure` / missing from accuracy denominator while reporting all counts separately).
+  - Targeted Day 11 tests: `cd backend && .venv/bin/pytest tests/test_feedback_ai_quality.py tests/test_feedback_analytics.py -v`
+
+---
+
+## AI Audit Trail, Explainability & Governance (Day 12)
+
+- **Database Migration (`0012_ai_audit_governance`):** Adds `ai_generations` (tracking `STARTED`/`SUCCEEDED`/`FAILED`/`CANCELLED`, real latency `duration_ms`, provider/model/template identifiers, language/RAG flags, safe error codes, and linked `ai_output_id`) and `ai_generation_sources` (recording retrieved `knowledge_document_id`, `document_version`, SHA-256 `content_fingerprint`, `chunk_id`, `retrieval_rank`, and `retrieval_score`), backfilling existing `ai_outputs` rows safely.
+- **API Endpoints (`/api/v1`):**
+  - `GET /tickets/{ticket_id}/activity` — unified, deduplicated, paginated ticket timeline filterable by `all`, `lifecycle`, `assignment`, `ai`, `sla`, and `feedback`.
+  - `GET /tickets/{ticket_id}/ai-generations`, `GET /ai-generations/{generation_id}`, `GET /ai-generations/{generation_id}/sources` — safe evidence DTOs and KB source traceability with ticket-level RBAC and unavailable-source protection after document updates/deletes.
+  - `GET /admin/analytics/ai-governance`, `GET /admin/analytics/ai-governance/export`, `GET /agent/analytics/ai-governance` — operational governance aggregates & safe CSV export (no prompts, customer text, replies, secrets, or raw feedback comments).
+- **Documented Governance Formulas:**
+  - `success_rate` = `succeeded_count / completed_attempts` (`completed_attempts = succeeded_count + failed_count`; `STARTED` and `CANCELLED` excluded from denominator and displayed separately).
+  - `failure_rate` = `failed_count / completed_attempts`.
+  - `latency` (`average_ms`, `min_ms`, `p50_ms`, `p95_ms`, `max_ms`) — computed across `SUCCEEDED` records with valid recorded `duration_ms`.
+  - `rag_usage_share` = `rag_enabled_count / rag_eligible_count` (generations where `rag_enabled` applicability was recorded).
+- **Targeted Day 12 tests:** `cd backend && .venv/bin/pytest tests/test_ai_audit_trail.py tests/test_ai_governance.py -v`
+
+---
+
 ## Known Limitations
 
 - **Email OTP Scope:** Email OTP confirms access to an email inbox; it does not prove legal identity and is not multi-factor authentication (2FA).

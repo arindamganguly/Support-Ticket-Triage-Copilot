@@ -1096,3 +1096,360 @@ export async function translateTicket(
     }
   );
 }
+
+// ---------------------------------------------------------------------------
+// Day 11: Customer Feedback & Internal AI Quality APIs
+// ---------------------------------------------------------------------------
+
+export async function fetchTicketFeedback(
+  ticketId: string
+): Promise<import("./types").TicketFeedbackOverviewResponse> {
+  return requestJson<import("./types").TicketFeedbackOverviewResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/feedback`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function generateFeedbackLink(
+  ticketId: string
+): Promise<import("./types").GenerateFeedbackLinkResponse> {
+  return requestJson<import("./types").GenerateFeedbackLinkResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/feedback-link`,
+    { method: "POST" }
+  );
+}
+
+export async function revokeFeedbackLink(
+  ticketId: string
+): Promise<import("./types").RevokeFeedbackLinkResponse> {
+  return requestJson<import("./types").RevokeFeedbackLinkResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/feedback-link`,
+    { method: "DELETE" }
+  );
+}
+
+export async function fetchPublicFeedbackState(
+  token: string
+): Promise<import("./types").PublicFeedbackFormStateResponse> {
+  return requestJson<import("./types").PublicFeedbackFormStateResponse>(
+    `/api/v1/public/feedback/${encodeURIComponent(token)}`,
+    { method: "GET", cache: "no-store" },
+    { skipUnauthorizedHandler: true }
+  );
+}
+
+export async function submitPublicFeedback(
+  token: string,
+  payload: { rating: number; comment?: string }
+): Promise<import("./types").SubmitPublicFeedbackResponse> {
+  return requestJson<import("./types").SubmitPublicFeedbackResponse>(
+    `/api/v1/public/feedback/${encodeURIComponent(token)}`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    },
+    { skipUnauthorizedHandler: true }
+  );
+}
+
+export async function fetchTicketAIOutputs(
+  ticketId: string
+): Promise<import("./types").TicketAIOutputsResponse> {
+  return requestJson<import("./types").TicketAIOutputsResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai-outputs`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function submitAIUsageReview(
+  ticketId: string,
+  outputId: string,
+  payload: {
+    usage_outcome: import("./types").UsageOutcome;
+    usefulness_rating?: number;
+    reason?: string;
+  }
+): Promise<import("./types").AIOutputReviewItem> {
+  return requestJson<import("./types").AIOutputReviewItem>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai-outputs/${encodeURIComponent(outputId)}/usage-review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function submitAITriageReview(
+  ticketId: string,
+  outputId: string,
+  payload: {
+    category_correct: import("./types").CorrectnessAssessment;
+    urgency_correct: import("./types").CorrectnessAssessment;
+    reason?: string;
+  }
+): Promise<import("./types").AIOutputReviewItem> {
+  return requestJson<import("./types").AIOutputReviewItem>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai-outputs/${encodeURIComponent(outputId)}/triage-review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function submitAIQualityReview(
+  ticketId: string,
+  outputId: string,
+  payload: {
+    relevance_rating: number;
+    factual_correctness_rating: number;
+    grounding_rating?: number;
+    tone_clarity_rating: number;
+    policy_safety_rating: number;
+    overall_decision: import("./types").QualityDecision;
+    reviewer_notes?: string;
+  }
+): Promise<import("./types").AIOutputReviewItem> {
+  return requestJson<import("./types").AIOutputReviewItem>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai-outputs/${encodeURIComponent(outputId)}/quality-review`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function fetchAIOutputReviews(
+  ticketId: string,
+  outputId: string
+): Promise<import("./types").AIOutputReviewsResponse> {
+  return requestJson<import("./types").AIOutputReviewsResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai-outputs/${encodeURIComponent(outputId)}/reviews`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+function appendFeedbackAnalyticsParams(
+  baseQueryString: string,
+  extra?: {
+    language?: string;
+    provider?: string;
+    reviewType?: import("./types").ReviewType | "";
+  }
+): string {
+  if (!extra) return baseQueryString;
+  const params = new URLSearchParams(
+    baseQueryString.startsWith("?") ? baseQueryString.slice(1) : baseQueryString
+  );
+  if (extra.language && extra.language.trim()) {
+    params.set("language", extra.language.trim());
+  }
+  if (extra.provider && extra.provider.trim()) {
+    params.set("provider", extra.provider.trim());
+  }
+  if (extra.reviewType) {
+    params.set("review_type", extra.reviewType);
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export async function fetchAdminFeedbackQualityAnalytics(
+  filters: AnalyticsFilterState,
+  extra?: {
+    language?: string;
+    provider?: string;
+    reviewType?: import("./types").ReviewType | "";
+  }
+): Promise<import("./types").FeedbackQualityAnalyticsResponse> {
+  const baseQs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  const qs = appendFeedbackAnalyticsParams(baseQs, extra);
+  return requestJson<import("./types").FeedbackQualityAnalyticsResponse>(
+    `/api/v1/admin/analytics/feedback-quality${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAgentFeedbackQualityAnalytics(
+  filters: AnalyticsFilterState,
+  extra?: {
+    language?: string;
+    provider?: string;
+    reviewType?: import("./types").ReviewType | "";
+  }
+): Promise<import("./types").FeedbackQualityAnalyticsResponse> {
+  const baseQs = buildAnalyticsSearchParams(filters, { includeAgent: false });
+  const qs = appendFeedbackAnalyticsParams(baseQs, extra);
+  return requestJson<import("./types").FeedbackQualityAnalyticsResponse>(
+    `/api/v1/agent/analytics/feedback-quality${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchTicketActivity(
+  ticketId: string,
+  options?: {
+    category?: import("./types").ActivityCategoryFilter;
+    sort?: "asc" | "desc";
+    page?: number;
+    pageSize?: number;
+  }
+): Promise<import("./types").TicketActivityResponse> {
+  const params = new URLSearchParams();
+  if (options?.category) params.set("category", options.category);
+  if (options?.sort) params.set("sort", options.sort);
+  params.set("page", String(options?.page ?? 1));
+  params.set("page_size", String(options?.pageSize ?? 15));
+  return requestJson<import("./types").TicketActivityResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/activity?${params.toString()}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchTicketAIGenerations(
+  ticketId: string,
+  options?: {
+    page?: number;
+    pageSize?: number;
+    outputType?: import("./types").AIGenerationOutputType;
+    status?: import("./types").AIGenerationStatus;
+  }
+): Promise<import("./types").TicketAIGenerationsResponse> {
+  const params = new URLSearchParams();
+  params.set("page", String(options?.page ?? 1));
+  params.set("page_size", String(options?.pageSize ?? 25));
+  if (options?.outputType) params.set("output_type", options.outputType);
+  if (options?.status) params.set("status", options.status);
+  return requestJson<import("./types").TicketAIGenerationsResponse>(
+    `/api/v1/tickets/${encodeURIComponent(ticketId)}/ai-generations?${params.toString()}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAIGenerationDetail(
+  generationId: string
+): Promise<import("./types").AIGenerationItem> {
+  return requestJson<import("./types").AIGenerationItem>(
+    `/api/v1/ai-generations/${encodeURIComponent(generationId)}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function fetchAIGenerationSources(
+  generationId: string
+): Promise<import("./types").AIGenerationSourcesResponse> {
+  return requestJson<import("./types").AIGenerationSourcesResponse>(
+    `/api/v1/ai-generations/${encodeURIComponent(generationId)}/sources`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+function appendGovernanceParams(
+  baseQueryString: string,
+  extra?: {
+    outputType?: import("./types").AIGenerationOutputType | "";
+    provider?: string;
+    language?: string;
+    ragEnabled?: "true" | "false" | "";
+    status?: import("./types").AIGenerationStatus | "";
+  }
+): string {
+  if (!extra) return baseQueryString;
+  const params = new URLSearchParams(
+    baseQueryString.startsWith("?") ? baseQueryString.slice(1) : baseQueryString
+  );
+  if (extra.outputType) params.set("output_type", extra.outputType);
+  if (extra.provider && extra.provider.trim()) {
+    params.set("provider", extra.provider.trim());
+  }
+  if (extra.language && extra.language.trim()) {
+    params.set("language", extra.language.trim());
+  }
+  if (extra.ragEnabled === "true" || extra.ragEnabled === "false") {
+    params.set("rag_enabled", extra.ragEnabled);
+  }
+  if (extra.status) params.set("generation_status", extra.status);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+export async function fetchAdminAIGovernanceAnalytics(
+  filters: AnalyticsFilterState,
+  extra?: {
+    outputType?: import("./types").AIGenerationOutputType | "";
+    provider?: string;
+    language?: string;
+    ragEnabled?: "true" | "false" | "";
+    status?: import("./types").AIGenerationStatus | "";
+  }
+): Promise<import("./types").AIGovernanceResponse> {
+  const baseQs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  const qs = appendGovernanceParams(baseQs, extra);
+  return requestJson<import("./types").AIGovernanceResponse>(
+    `/api/v1/admin/analytics/ai-governance${qs}`,
+    { method: "GET", cache: "no-store" }
+  );
+}
+
+export async function downloadAIGovernanceCsv(
+  filters: AnalyticsFilterState,
+  extra?: {
+    outputType?: import("./types").AIGenerationOutputType | "";
+    provider?: string;
+    language?: string;
+    ragEnabled?: "true" | "false" | "";
+    status?: import("./types").AIGenerationStatus | "";
+  }
+): Promise<string> {
+  const baseQs = buildAnalyticsSearchParams(filters, { includeAgent: true });
+  const qs = appendGovernanceParams(baseQs, extra);
+  const url = `${API_BASE_URL}/api/v1/admin/analytics/ai-governance/export${qs}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+    });
+  } catch {
+    throw new ApiError(
+      `Unable to reach the backend API at ${API_BASE_URL}. Confirm the FastAPI server is running.`,
+      0
+    );
+  }
+
+  if (!response.ok) {
+    if (response.status === 401 && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    let message = `Failed to export AI governance CSV (status ${response.status}).`;
+    try {
+      const errData = (await response.json()) as { detail?: unknown };
+      if (typeof errData?.detail === "string") {
+        message = errData.detail;
+      }
+    } catch {
+      // ignore non-JSON body
+    }
+    throw new ApiError(message, response.status);
+  }
+
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const filenameMatch = disposition.match(/filename="([^"]+)"/i);
+  const filename = filenameMatch?.[1] || "ai-governance-audit.csv";
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+  return filename;
+}

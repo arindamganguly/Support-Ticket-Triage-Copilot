@@ -1,3 +1,5 @@
+import asyncio
+from datetime import datetime, timezone
 import json
 
 from pydantic import ValidationError
@@ -100,6 +102,9 @@ def _to_source_ref(match: RetrievedChunkMatch) -> KnowledgeSourceReference:
         chunk_id=match.chunk_id,
         page_number=match.page_number,
         section_title=match.section_title,
+        document_version=match.document_version,
+        content_fingerprint=match.content_fingerprint,
+        retrieval_rank=match.retrieval_rank,
         excerpt=match.excerpt,
         score=match.score,
     )
@@ -214,8 +219,10 @@ async def generate_knowledge_assisted_reply(
                 reply_language=target_lang.code,
                 reply_language_name=target_lang.name,
             )
-        except (LLMProviderError, ValueError, json.JSONDecodeError, ValidationError):
-            return KnowledgeAssistResponse(
+        except (LLMProviderError, ValueError, json.JSONDecodeError, ValidationError) as exc:
+            from app.services.ai_audit_service import classify_safe_provider_error
+
+            resp = KnowledgeAssistResponse(
                 ticket_id=ticket_id,
                 answer=localized_safe_acknowledgement(target_lang.code),
                 grounded=False,
@@ -231,6 +238,8 @@ async def generate_knowledge_assisted_reply(
                 reply_language=target_lang.code,
                 reply_language_name=target_lang.name,
             )
+            resp._failure_code = classify_safe_provider_error(exc)
+            return resp
 
     retrieval_query = ticket_text.strip()
     cross_language_note: str | None = None
@@ -335,7 +344,9 @@ async def generate_knowledge_assisted_reply(
             )
             repaired_raw = await llm_provider.generate_json(repair_sys, repair_user)
             parsed = _parse_rag_json(repaired_raw)
-    except (LLMProviderError, ValueError, json.JSONDecodeError, ValidationError):
+    except (LLMProviderError, ValueError, json.JSONDecodeError, ValidationError) as exc:
+        from app.services.ai_audit_service import classify_safe_provider_error
+
         draft, refs, note = _build_deterministic_grounded_fallback(
             retrieved,
             reason_note=(
@@ -344,7 +355,7 @@ async def generate_knowledge_assisted_reply(
             ),
             reply_language=target_lang,
         )
-        return KnowledgeAssistResponse(
+        resp = KnowledgeAssistResponse(
             ticket_id=ticket_id,
             answer=draft,
             grounded=True,
@@ -358,6 +369,8 @@ async def generate_knowledge_assisted_reply(
             reply_language_name=target_lang.name,
             cross_language_note=cross_language_note,
         )
+        resp._failure_code = classify_safe_provider_error(exc)
+        return resp
 
     if parsed.insufficient_information or not parsed.grounded:
         return KnowledgeAssistResponse(
@@ -440,15 +453,139 @@ async def assist_existing_ticket_with_knowledge(
             "You do not have permission to access this ticket."
         )
 
-    return await generate_knowledge_assisted_reply(
-        db,
-        ticket_text=ticket.ticket_text,
-        ticket_topic=ticket.topic,
-        ticket_id=ticket.id,
-        reply_language=reply_language,
-        detected_language_code=ticket.detected_language_code,
-        use_knowledge_base=use_knowledge_base,
-        settings=settings,
-        llm_provider=llm_provider,
-        embedding_provider=embedding_provider,
+    from app.schemas.audit import AIGenerationOutputType, AIGenerationStatus
+    from app.services.ai_audit_service import (
+        complete_ai_generation,
+        fail_ai_generation,
+        record_completed_ai_generation,
+        start_ai_generation,
     )
+    from app.services.ai_output_service import record_reply_draft_snapshot
+
+    prompt_ver = "rag-v1" if use_knowledge_base else "multilingual-reply-v1"
+    attempted_provider = (
+        llm_provider.provider_name if llm_provider is not None else "deterministic_fallback"
+    )
+    attempted_model = (
+        getattr(llm_provider, "_model", None)
+        if llm_provider is not None
+        else "deterministic_fallback"
+    )
+    started_at = datetime.now(timezone.utc)
+    gen_id, started_at = start_ai_generation(
+        db,
+        ticket_id=ticket.id,
+        initiated_by_user_id=current_user.id,
+        output_type=AIGenerationOutputType.REPLY_DRAFT,
+        provider=attempted_provider,
+        model_name=attempted_model,
+        template_version=prompt_ver,
+        input_language=ticket.detected_language_code,
+        rag_enabled=use_knowledge_base,
+        started_at=started_at,
+    )
+
+    try:
+        result = await generate_knowledge_assisted_reply(
+            db,
+            ticket_text=ticket.ticket_text,
+            ticket_topic=ticket.topic,
+            ticket_id=ticket.id,
+            reply_language=reply_language,
+            detected_language_code=ticket.detected_language_code,
+            use_knowledge_base=use_knowledge_base,
+            settings=settings,
+            llm_provider=llm_provider,
+            embedding_provider=embedding_provider,
+        )
+    except asyncio.CancelledError:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code="GENERATION_CANCELLED",
+            status=AIGenerationStatus.CANCELLED,
+        )
+        raise
+    except Exception:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code="RAG_EXECUTION_ERROR",
+            status=AIGenerationStatus.FAILED,
+        )
+        raise
+
+    completed_at = datetime.now(timezone.utc)
+    model_name = (
+        getattr(llm_provider, "_model", None)
+        if llm_provider is not None and not result.used_fallback
+        else "deterministic_fallback"
+    )
+    snapshot = record_reply_draft_snapshot(
+        db,
+        ticket=ticket,
+        draft_content=result.answer,
+        language_code=result.reply_language or ticket.detected_language_code,
+        provider=result.provider,
+        model_name=model_name,
+        used_fallback=result.used_fallback,
+        grounded=result.grounded,
+        sources=result.sources,
+        created_by_user_id=current_user.id,
+        prompt_version=prompt_ver,
+    )
+
+    failure_code = getattr(result, "_failure_code", None)
+    translation_applied = bool(
+        result.reply_language
+        and ticket.detected_language_code
+        and result.reply_language != ticket.detected_language_code
+    )
+    if failure_code and llm_provider is not None:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code=failure_code,
+            status=AIGenerationStatus.FAILED,
+            completed_at=completed_at,
+        )
+        record_completed_ai_generation(
+            db,
+            ticket_id=ticket.id,
+            initiated_by_user_id=current_user.id,
+            output_type=AIGenerationOutputType.REPLY_DRAFT,
+            status=AIGenerationStatus.SUCCEEDED,
+            provider=result.provider,
+            model_name=model_name,
+            template_version=prompt_ver,
+            input_language=ticket.detected_language_code,
+            output_language=result.reply_language or ticket.detected_language_code,
+            translation_applied=translation_applied,
+            rag_enabled=use_knowledge_base,
+            used_fallback=True,
+            ai_output_id=snapshot.id,
+            started_at=started_at,
+            completed_at=completed_at,
+            evidence_summary=result.agent_note,
+            sources=result.sources,
+        )
+    else:
+        complete_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            completed_at=completed_at,
+            ai_output_id=snapshot.id,
+            provider=result.provider,
+            model_name=model_name,
+            used_fallback=result.used_fallback,
+            output_language=result.reply_language or ticket.detected_language_code,
+            translation_applied=translation_applied,
+            rag_enabled=use_knowledge_base,
+            sources=result.sources,
+            evidence_summary=result.agent_note,
+        )
+    return result.model_copy(update={"ai_output_id": snapshot.id})
