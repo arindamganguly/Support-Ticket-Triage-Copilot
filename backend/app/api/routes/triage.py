@@ -40,6 +40,7 @@ async def triage_ticket(
     llm_provider: LLMProvider | None = Depends(get_rag_llm_provider),
 ) -> TriageResponse:
     """Classify a single customer support ticket, detect language, persist it, and optionally ground reply with KB."""
+    started_at = datetime.now(timezone.utc)
     requested_lang = None
     if payload.reply_language and payload.reply_language.strip():
         try:
@@ -103,6 +104,25 @@ async def triage_ticket(
             detected_language_name=persisted_name,
             language_detected_at=detected_at,
         )
+        from app.services.ai_output_service import create_initial_triage_ai_outputs
+
+        triage_out, reply_out = create_initial_triage_ai_outputs(
+            db,
+            ticket=saved,
+            model_name=(
+                settings.llm_model
+                if not analysis.used_fallback
+                else "deterministic_fallback"
+            ),
+            reply_sources=(knowledge_assist.sources if knowledge_assist else None),
+            reply_grounded=bool(knowledge_assist and knowledge_assist.grounded),
+            reply_language_code=(
+                (knowledge_assist.reply_language if knowledge_assist else None)
+                or effective_reply_code
+            ),
+            created_by_user_id=current_user.id,
+        )
+        db.commit()
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(
@@ -110,8 +130,111 @@ async def triage_ticket(
             detail="Database unavailable. Confirm PostgreSQL is running and migrations are applied.",
         ) from exc
 
+    completed_at = datetime.now(timezone.utc)
+    from app.schemas.audit import AIGenerationOutputType, AIGenerationStatus
+    from app.services.ai_audit_service import (
+        classify_safe_provider_error,
+        record_completed_ai_generation,
+    )
+
+    # Record failed external provider attempt if fallback was triggered by an external error
+    if analysis.used_fallback and analysis.fallback_reason:
+        err_code = classify_safe_provider_error(analysis.fallback_reason)
+        if err_code != "PROVIDER_UNCONFIGURED":
+            record_completed_ai_generation(
+                db,
+                ticket_id=saved.id,
+                initiated_by_user_id=current_user.id,
+                output_type=AIGenerationOutputType.TRIAGE_ANALYSIS,
+                status=AIGenerationStatus.FAILED,
+                provider=settings.llm_provider.strip().lower() or "gemini",
+                model_name=settings.llm_model,
+                template_version="triage-v1",
+                input_language=persisted_code,
+                output_language=persisted_code,
+                translation_applied=False,
+                rag_enabled=False,
+                used_fallback=False,
+                safe_error_code=err_code,
+                started_at=started_at,
+                completed_at=completed_at,
+            )
+
+    triage_model = (
+        settings.llm_model
+        if not analysis.used_fallback
+        else "deterministic_fallback"
+    )
+    record_completed_ai_generation(
+        db,
+        ticket_id=saved.id,
+        initiated_by_user_id=current_user.id,
+        output_type=AIGenerationOutputType.TRIAGE_ANALYSIS,
+        status=AIGenerationStatus.SUCCEEDED,
+        provider=analysis.provider,
+        model_name=triage_model,
+        template_version="triage-v1",
+        input_language=persisted_code,
+        output_language=persisted_code,
+        translation_applied=False,
+        rag_enabled=False,
+        used_fallback=analysis.used_fallback,
+        ai_output_id=triage_out.id,
+        started_at=started_at,
+        completed_at=completed_at,
+        evidence_summary=analysis.reason[:300] if analysis.reason else None,
+    )
+
+    reply_lang = (
+        knowledge_assist.reply_language if knowledge_assist else None
+    ) or effective_reply_code or persisted_code
+    reply_provider = (
+        knowledge_assist.provider if knowledge_assist else analysis.provider
+    )
+    reply_fallback = (
+        knowledge_assist.used_fallback if knowledge_assist else analysis.used_fallback
+    )
+    reply_model = settings.llm_model if not reply_fallback else "deterministic_fallback"
+    reply_prompt_ver = (
+        "rag-v1"
+        if payload.use_knowledge_base
+        else (
+            "multilingual-reply-v1"
+            if (reply_lang and persisted_code and reply_lang != persisted_code)
+            else "triage-v1"
+        )
+    )
+    record_completed_ai_generation(
+        db,
+        ticket_id=saved.id,
+        initiated_by_user_id=current_user.id,
+        output_type=AIGenerationOutputType.REPLY_DRAFT,
+        status=AIGenerationStatus.SUCCEEDED,
+        provider=reply_provider,
+        model_name=reply_model,
+        template_version=reply_prompt_ver,
+        input_language=persisted_code,
+        output_language=reply_lang,
+        translation_applied=bool(
+            reply_lang and persisted_code and reply_lang != persisted_code
+        ),
+        rag_enabled=bool(payload.use_knowledge_base),
+        used_fallback=reply_fallback,
+        ai_output_id=reply_out.id,
+        started_at=started_at,
+        completed_at=completed_at,
+        evidence_summary=(
+            knowledge_assist.agent_note[:300]
+            if knowledge_assist and knowledge_assist.agent_note
+            else None
+        ),
+        sources=(knowledge_assist.sources if knowledge_assist else None),
+    )
+
     if knowledge_assist is not None:
-        knowledge_assist = knowledge_assist.model_copy(update={"ticket_id": saved.id})
+        knowledge_assist = knowledge_assist.model_copy(
+            update={"ticket_id": saved.id, "ai_output_id": reply_out.id}
+        )
 
     return TriageResponse(
         ticket_id=saved.id,
@@ -121,5 +244,7 @@ async def triage_ticket(
         detected_language_name=saved.detected_language_name,
         language_detected_at=_ensure_utc(detected_at),
         language_uncertain=detected.uncertain,
+        triage_output_id=triage_out.id,
+        reply_output_id=reply_out.id,
         **analysis.model_dump(),
     )

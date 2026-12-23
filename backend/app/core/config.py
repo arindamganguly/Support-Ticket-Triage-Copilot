@@ -118,6 +118,14 @@ class Settings(BaseSettings):
         default=None, ge=0.0, le=1.0, alias="KNOWLEDGE_SIMILARITY_THRESHOLD"
     )
 
+    # Customer Feedback & AI Quality settings (Day 11)
+    feedback_token_expiry_days: int = Field(
+        default=30, ge=1, le=365, alias="FEEDBACK_TOKEN_EXPIRY_DAYS"
+    )
+    feedback_comment_max_length: int = Field(
+        default=1000, ge=100, le=5000, alias="FEEDBACK_COMMENT_MAX_LENGTH"
+    )
+
     model_config = SettingsConfigDict(
         env_file=str(ENV_FILE) if ENV_FILE.exists() else None,
         env_file_encoding="utf-8",

@@ -354,7 +354,51 @@ export default function PrivacyPolicyPage() {
                       assignment audit trail, lifecycle status transitions and
                       agent notes, first-response timestamp and responder user ID,
                       resolution timestamp, SLA deadline timestamps, SLA escalation
-                      audit events, and in-app notification records.
+                      audit events, in-app notification records, and{" "}
+                      <code className="font-mono">ticket_audit_events</code>{" "}
+                      (recording lifecycle, feedback-link, and review actions
+                      without raw feedback tokens or customer comments).
+                    </li>
+                    <li>
+                      <strong className="font-semibold text-[#17212B]">
+                        Customer Feedback Links &amp; Ratings (Optional):
+                      </strong>{" "}
+                      When an Admin or assigned Agent generates a feedback link
+                      for a resolved or closed ticket, PostgreSQL stores only an
+                      HMAC-SHA256 hash of the random one-time token (never the raw
+                      token), expiration metadata, creator/revocation user IDs, and
+                      usage timestamps in{" "}
+                      <code className="font-mono">ticket_feedback_tokens</code>.
+                      When a customer submits the public feedback form, the
+                      Application records a 1–5 star rating, an optional comment
+                      (up to <code className="font-mono">FEEDBACK_COMMENT_MAX_LENGTH</code>,
+                      default 1,000 characters), and submission timestamp in{" "}
+                      <code className="font-mono">customer_ticket_feedback</code>.
+                      The public form does not request customer names, email
+                      addresses, or phone numbers.
+                    </li>
+                    <li>
+                      <strong className="font-semibold text-[#17212B]">
+                        Immutable AI Snapshots &amp; Internal Quality Reviews:
+                      </strong>{" "}
+                      Each triage classification and Knowledge Base-assisted draft
+                      creates an immutable versioned snapshot in{" "}
+                      <code className="font-mono">ai_outputs</code> alongside
+                      internal staff evaluations in{" "}
+                      <code className="font-mono">ai_output_reviews</code>{" "}
+                      (usage outcomes such as accepted/edited/rejected, triage
+                      correctness labels, and Admin 5-dimension quality rubric
+                      scores and internal review notes), together with operational AI
+                      generation audit records in{" "}
+                      <code className="font-mono">ai_generations</code> (provider,
+                      model identifier, prompt/template version identifier, input
+                      and output languages, RAG flag, start/completion timestamps,
+                      duration, terminal status, and constant safe error codes—never
+                      secret system prompts, API keys, or hidden reasoning) and
+                      Knowledge Base source citations in{" "}
+                      <code className="font-mono">ai_generation_sources</code>{" "}
+                      (document ID, version number, SHA-256 chunk content
+                      fingerprint, rank, and similarity score).
                     </li>
                   </ul>
                 </div>
@@ -736,6 +780,16 @@ export default function PrivacyPolicyPage() {
                     applicable Data Processing Addendum (DPA).]
                   </span>
                 </li>
+                <li>
+                  <strong className="font-semibold text-[#17212B]">
+                    Customer Feedback &amp; Internal AI Quality Reviews:
+                  </strong>{" "}
+                  Customer satisfaction ratings, optional comments, and internal
+                  staff AI quality evaluations are stored in PostgreSQL strictly
+                  for operational reporting and quality auditing and are not
+                  submitted to external LLM providers for automated model
+                  training.
+                </li>
               </ul>
             </section>
 
@@ -779,6 +833,29 @@ export default function PrivacyPolicyPage() {
                   <span className="font-medium text-[#17212B]">
                     [TODO: Specify scheduled purge window for expired/consumed OTP
                     rows.]
+                  </span>
+                </li>
+                <li>
+                  <strong className="font-semibold text-[#17212B]">
+                    Customer Feedback Tokens, Ratings &amp; AI Evaluation Records:
+                  </strong>{" "}
+                  One-time customer feedback tokens expire after{" "}
+                  <code className="font-mono">FEEDBACK_TOKEN_EXPIRY_DAYS</code>{" "}
+                  (default 30 days) and are immediately invalidated if regenerated,
+                  explicitly revoked, consumed by submission, or when the ticket is
+                  reopened from resolved/closed status. Submitted ratings, optional
+                  comments, immutable <code className="font-mono">ai_outputs</code>,{" "}
+                  <code className="font-mono">ai_generations</code>,{" "}
+                  <code className="font-mono">ai_generation_sources</code>,{" "}
+                  <code className="font-mono">ai_output_reviews</code>, and{" "}
+                  <code className="font-mono">ticket_audit_events</code> remain in
+                  PostgreSQL until removed by an administrator (with{" "}
+                  <code className="font-mono">ondelete=&quot;SET NULL&quot;</code>{" "}
+                  document references so deleted Knowledge Base documents do not
+                  leave broken audit foreign keys).{" "}
+                  <span className="font-medium text-[#17212B]">
+                    [TODO: Specify retention period for customer feedback
+                    comments, AI generation audit records, and internal AI review records.]
                   </span>
                 </li>
                 <li>
@@ -858,10 +935,13 @@ export default function PrivacyPolicyPage() {
                     Authorized Administrators &amp; Assigned Agents:
                   </strong>{" "}
                   Admins can view organization-wide user accounts, tickets,
-                  workload metrics, and analytics. Agents can access only tickets
-                  assigned to them (and unassigned tickets they created), and their
-                  Agent analytics and CSV exports are strictly scoped on the
-                  server.
+                  workload metrics, internal AI quality reviews, and analytics.
+                  Agents can access only tickets assigned to them (and unassigned
+                  tickets they created), cannot read other agents&apos; private usage
+                  review notes, and their Agent analytics and CSV exports are
+                  strictly scoped on the server. Public feedback links expose no
+                  ticket content, customer contact details, staff identities, or
+                  internal AI review notes.
                 </li>
                 <li>
                   <strong className="font-semibold text-[#17212B]">

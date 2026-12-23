@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { AboutThisAIResultPanel } from "@/components/audit/AboutThisAIResultPanel";
+import { TicketActivityTimeline } from "@/components/audit/TicketActivityTimeline";
 import { KnowledgeAssistPanel } from "@/components/knowledge-base/KnowledgeAssistPanel";
+import { AIOutputReviewSection } from "@/components/feedback/AIOutputReviewSection";
+import { TicketCustomerFeedbackCard } from "@/components/feedback/TicketCustomerFeedbackCard";
 import { ReplyEditor } from "@/components/reply-editor";
 import { SlaOverview } from "@/components/sla/SlaOverview";
 import { TicketLanguagePanel } from "@/components/tickets/TicketLanguagePanel";
@@ -24,9 +28,11 @@ import {
   ApiError,
   assistTicketWithKnowledge,
   fetchSupportedLanguages,
+  fetchTicketAIGenerations,
   fetchTicketById,
 } from "@/lib/api";
 import {
+  AIGenerationItem,
   KnowledgeAssistResponse,
   SupportedLanguageItem,
   TicketDetailResponse,
@@ -79,6 +85,13 @@ function TicketDetailContent() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slaRefreshToken, setSlaRefreshToken] = useState(0);
+  const [aiOutputsRefreshToken, setAiOutputsRefreshToken] = useState(0);
+  const [activityRefreshToken, setActivityRefreshToken] = useState(0);
+  const [generations, setGenerations] = useState<AIGenerationItem[]>([]);
+  const [generationsLoading, setGenerationsLoading] = useState(false);
+  const [inspectedGenerationId, setInspectedGenerationId] = useState<string | null>(
+    null
+  );
   const [knowledgeAssist, setKnowledgeAssist] =
     useState<KnowledgeAssistResponse | null>(null);
   const [kbLoading, setKbLoading] = useState(false);
@@ -126,6 +139,8 @@ function TicketDetailContent() {
         useKnowledgeBase,
       });
       setKnowledgeAssist(assist);
+      setAiOutputsRefreshToken((t) => t + 1);
+      setActivityRefreshToken((t) => t + 1);
       if (assist.answer && (assist.grounded || !useKnowledgeBase)) {
         setDraftOverride(assist.answer);
       }
@@ -178,6 +193,49 @@ function TicketDetailContent() {
       active = false;
     };
   }, [ticketId]);
+
+  useEffect(() => {
+    if (!ticketId) return;
+    let active = true;
+    setGenerationsLoading(true);
+    fetchTicketAIGenerations(ticketId, { pageSize: 50 })
+      .then((res) => {
+        if (active) setGenerations(res.items);
+      })
+      .catch(() => {
+        if (active) setGenerations([]);
+      })
+      .finally(() => {
+        if (active) setGenerationsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticketId, aiOutputsRefreshToken]);
+
+  const inspectedGeneration = inspectedGenerationId
+    ? generations.find((g) => g.id === inspectedGenerationId) ?? null
+    : null;
+  const triageGeneration =
+    inspectedGeneration?.output_type === "TRIAGE_ANALYSIS"
+      ? inspectedGeneration
+      : generations.find(
+          (g) => g.output_type === "TRIAGE_ANALYSIS" && g.status === "SUCCEEDED"
+        ) ??
+        generations.find((g) => g.output_type === "TRIAGE_ANALYSIS") ??
+        null;
+  const replyGeneration =
+    inspectedGeneration?.output_type === "REPLY_DRAFT"
+      ? inspectedGeneration
+      : generations.find(
+          (g) => g.output_type === "REPLY_DRAFT" && g.status === "SUCCEEDED"
+        ) ??
+        generations.find((g) => g.output_type === "REPLY_DRAFT") ??
+        null;
+  const translationGeneration =
+    inspectedGeneration?.output_type === "TRANSLATION"
+      ? inspectedGeneration
+      : generations.find((g) => g.output_type === "TRANSLATION") ?? null;
 
   return (
     <div className="space-y-6">
@@ -287,6 +345,7 @@ function TicketDetailContent() {
                     : prev
                 );
                 setSlaRefreshToken((token) => token + 1);
+                setActivityRefreshToken((token) => token + 1);
               }}
             />
 
@@ -294,10 +353,47 @@ function TicketDetailContent() {
               ticketId={ticket.ticket_id}
               refreshToken={slaRefreshToken}
             />
+
+            <TicketCustomerFeedbackCard
+              ticketId={ticket.ticket_id}
+              ticketStatus={ticket.status}
+            />
+
+            <TicketActivityTimeline
+              ticketId={ticket.ticket_id}
+              refreshToken={activityRefreshToken}
+              onSelectGeneration={(genId) => {
+                setInspectedGenerationId(genId);
+                const el = document.getElementById("ai-explainability-section");
+                el?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+              }}
+            />
           </div>
 
           <div className="space-y-6 lg:col-span-7">
-            <TriageResultCard result={ticket} showHistoryLink={false} />
+            <div id="ai-explainability-section" className="space-y-3">
+              <TriageResultCard result={ticket} showHistoryLink={false} />
+              <AboutThisAIResultPanel
+                title="About this AI triage result"
+                generation={triageGeneration}
+                loading={generationsLoading}
+                highlighted={
+                  Boolean(inspectedGenerationId) &&
+                  triageGeneration?.id === inspectedGenerationId
+                }
+              />
+              {translationGeneration && (
+                <AboutThisAIResultPanel
+                  title="About latest AI translation"
+                  generation={translationGeneration}
+                  loading={generationsLoading}
+                  highlighted={
+                    Boolean(inspectedGenerationId) &&
+                    translationGeneration.id === inspectedGenerationId
+                  }
+                />
+              )}
+            </div>
 
             <section className="rounded-lg border border-[#E4E7EC] bg-white p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -388,6 +484,22 @@ function TicketDetailContent() {
             )}
 
             <ReplyEditor initialDraft={draftOverride ?? ticket.draft_reply} />
+
+            <AboutThisAIResultPanel
+              title="About this AI reply draft"
+              generation={replyGeneration}
+              loading={generationsLoading}
+              defaultOpen={Boolean(knowledgeAssist)}
+              highlighted={
+                Boolean(inspectedGenerationId) &&
+                replyGeneration?.id === inspectedGenerationId
+              }
+            />
+
+            <AIOutputReviewSection
+              ticketId={ticket.ticket_id}
+              refreshToken={aiOutputsRefreshToken}
+            />
           </div>
         </div>
       ) : null}

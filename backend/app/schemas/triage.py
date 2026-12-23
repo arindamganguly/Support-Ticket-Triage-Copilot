@@ -162,3 +162,5 @@ class TriageResponse(TriageAnalysis):
     detected_language_name: str | None = None
     language_detected_at: datetime | None = None
     language_uncertain: bool = False
+    triage_output_id: str | None = None
+    reply_output_id: str | None = None

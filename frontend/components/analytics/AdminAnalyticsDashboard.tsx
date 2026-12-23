@@ -42,6 +42,8 @@ import {
   TicketVolumeTrendChart,
 } from "./AnalyticsCharts";
 import { AgentFilterOption, AnalyticsFilterBar } from "./AnalyticsFilterBar";
+import { AIGovernanceSection } from "./AIGovernanceSection";
+import { FeedbackQualitySection } from "./FeedbackQualitySection";
 import {
   createDefaultAnalyticsFilters,
   formatComplianceRate,
@@ -500,6 +502,17 @@ export function AdminAnalyticsDashboard() {
       <SlaOutcomesCard data={slaPerf} loading={loading} />
 
       <AgentPerformanceTable items={agentPerf?.items ?? []} loading={loading} />
+
+      <FeedbackQualitySection
+        mode="admin"
+        filters={filters}
+        dateValidationError={dateValidationError}
+      />
+
+      <AIGovernanceSection
+        filters={filters}
+        dateValidationError={dateValidationError}
+      />
 
       {overview && overview.metric_notes.length > 0 && (
         <section

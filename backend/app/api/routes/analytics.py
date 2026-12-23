@@ -14,12 +14,24 @@ from app.schemas.analytics import (
     AgentPerformanceResponse,
     AnalyticsGroupBy,
     CategoryDistributionResponse,
+    FeedbackQualityAnalyticsResponse,
     SLAPerformanceResponse,
     StatusDistributionResponse,
     TicketTrendsResponse,
     UrgencyDistributionResponse,
 )
+from app.schemas.audit import (
+    AIGenerationOutputType,
+    AIGenerationStatus,
+    AIGovernanceResponse,
+)
+from app.schemas.feedback import ReviewType
 from app.schemas.triage import TicketStatus, TicketTopic, TicketUrgency
+from app.services.ai_governance_service import (
+    get_ai_governance_analytics,
+    stream_ai_governance_csv,
+)
+from app.services.feedback_analytics_service import get_feedback_quality_analytics
 from app.services.analytics_service import (
     AnalyticsPermissionError,
     AnalyticsValidationError,
@@ -427,3 +439,145 @@ def export_agent_tickets_csv(
         media_type="text/csv; charset=utf-8",
         headers=build_export_headers(filename=filename, filters=filters, generated_at=now),
     )
+
+
+@router.get(
+    "/admin/analytics/feedback-quality",
+    response_model=FeedbackQualityAnalyticsResponse,
+)
+def admin_feedback_quality_analytics(
+    filters: ResolvedAnalyticsFilters = Depends(get_admin_analytics_filters),
+    language: str | None = Query(default=None, max_length=16),
+    provider: str | None = Query(default=None, max_length=64),
+    review_type: ReviewType | None = Query(default=None),
+    _current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> FeedbackQualityAnalyticsResponse:
+    """Return separated customer satisfaction and internal AI quality metrics across the organization (Admin only)."""
+    try:
+        return get_feedback_quality_analytics(
+            db=db,
+            filters=filters,
+            scope_agent_id=None,
+            language=language,
+            provider=provider,
+            review_type=review_type,
+        )
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=_DB_UNAVAILABLE_DETAIL) from exc
+
+
+@router.get(
+    "/agent/analytics/feedback-quality",
+    response_model=FeedbackQualityAnalyticsResponse,
+)
+def agent_feedback_quality_analytics(
+    filters: ResolvedAnalyticsFilters = Depends(get_agent_analytics_filters),
+    language: str | None = Query(default=None, max_length=16),
+    provider: str | None = Query(default=None, max_length=64),
+    review_type: ReviewType | None = Query(default=None),
+    current_user: User = Depends(require_active_user),
+    db: Session = Depends(get_db),
+) -> FeedbackQualityAnalyticsResponse:
+    """Return customer feedback and personal AI review metrics scoped to the authenticated Agent."""
+    try:
+        return get_feedback_quality_analytics(
+            db=db,
+            filters=filters,
+            scope_agent_id=current_user.id,
+            language=language,
+            provider=provider,
+            review_type=review_type,
+        )
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=_DB_UNAVAILABLE_DETAIL) from exc
+
+
+@router.get(
+    "/admin/analytics/ai-governance",
+    response_model=AIGovernanceResponse,
+)
+def admin_ai_governance_analytics(
+    filters: ResolvedAnalyticsFilters = Depends(get_admin_analytics_filters),
+    output_type: AIGenerationOutputType | None = Query(default=None),
+    provider: str | None = Query(default=None, max_length=64),
+    language: str | None = Query(default=None, max_length=16),
+    rag_enabled: bool | None = Query(default=None),
+    generation_status: AIGenerationStatus | None = Query(default=None),
+    _current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> AIGovernanceResponse:
+    """Return organization-wide AI operational governance & quality aggregates (Admin only)."""
+    try:
+        return get_ai_governance_analytics(
+            db,
+            filters=filters,
+            scope_agent_id=None,
+            output_type=output_type,
+            provider=provider,
+            language=language,
+            rag_enabled=rag_enabled,
+            status=generation_status,
+        )
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=_DB_UNAVAILABLE_DETAIL) from exc
+
+
+@router.get("/admin/analytics/ai-governance/export")
+def export_admin_ai_governance_csv(
+    filters: ResolvedAnalyticsFilters = Depends(get_admin_analytics_filters),
+    output_type: AIGenerationOutputType | None = Query(default=None),
+    provider: str | None = Query(default=None, max_length=64),
+    language: str | None = Query(default=None, max_length=16),
+    rag_enabled: bool | None = Query(default=None),
+    generation_status: AIGenerationStatus | None = Query(default=None),
+    _current_admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> StreamingResponse:
+    """Export safe AI generation operational metadata as UTF-8 CSV (Admin only)."""
+    now = datetime.now(timezone.utc)
+    filename = f"ai-governance-audit-{now.strftime('%Y-%m-%d')}.csv"
+    return StreamingResponse(
+        stream_ai_governance_csv(
+            db,
+            filters=filters,
+            output_type=output_type,
+            provider=provider,
+            language=language,
+            rag_enabled=rag_enabled,
+            status=generation_status,
+            generated_at=now,
+        ),
+        media_type="text/csv; charset=utf-8",
+        headers=build_export_headers(filename=filename, filters=filters, generated_at=now),
+    )
+
+
+@router.get(
+    "/agent/analytics/ai-governance",
+    response_model=AIGovernanceResponse,
+)
+def agent_ai_governance_analytics(
+    filters: ResolvedAnalyticsFilters = Depends(get_agent_analytics_filters),
+    output_type: AIGenerationOutputType | None = Query(default=None),
+    provider: str | None = Query(default=None, max_length=64),
+    language: str | None = Query(default=None, max_length=16),
+    rag_enabled: bool | None = Query(default=None),
+    generation_status: AIGenerationStatus | None = Query(default=None),
+    current_user: User = Depends(require_active_user),
+    db: Session = Depends(get_db),
+) -> AIGovernanceResponse:
+    """Return AI governance metrics strictly scoped to the authenticated Agent's assigned tickets."""
+    try:
+        return get_ai_governance_analytics(
+            db,
+            filters=filters,
+            scope_agent_id=current_user.id,
+            output_type=output_type,
+            provider=provider,
+            language=language,
+            rag_enabled=rag_enabled,
+            status=generation_status,
+        )
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=_DB_UNAVAILABLE_DETAIL) from exc

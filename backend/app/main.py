@@ -10,8 +10,10 @@ from app.api.routes import (
     admin,
     agent,
     analytics,
+    audit,
     auth,
     evaluation,
+    feedback,
     health,
     knowledge,
     multilingual,
@@ -126,6 +128,8 @@ def create_app() -> FastAPI:
     app.include_router(analytics.router, prefix=api_prefix)
     app.include_router(knowledge.router, prefix=api_prefix)
     app.include_router(multilingual.router, prefix=api_prefix)
+    app.include_router(feedback.router, prefix=api_prefix)
+    app.include_router(audit.router, prefix=api_prefix)
     app.include_router(sla.router, prefix=api_prefix)
     app.include_router(notifications.router, prefix=api_prefix)
     app.include_router(triage.router, prefix=api_prefix)

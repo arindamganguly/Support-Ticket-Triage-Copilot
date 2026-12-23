@@ -236,6 +236,20 @@ def update_ticket_status(
             acting_user=acting_user,
             occurred_at=now,
         )
+        if current_status in {TicketStatus.RESOLVED, TicketStatus.CLOSED} and new_status not in {
+            TicketStatus.RESOLVED,
+            TicketStatus.CLOSED,
+        }:
+            from app.services.feedback_service import (
+                invalidate_active_feedback_tokens_on_reopen,
+            )
+
+            invalidate_active_feedback_tokens_on_reopen(
+                db,
+                ticket_id=ticket.id,
+                acting_user_id=acting_user.id,
+                occurred_at=now,
+            )
         db.add(history_entry)
         db.flush()
         db.commit()

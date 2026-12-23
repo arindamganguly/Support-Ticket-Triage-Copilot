@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 
 class KnowledgeDocumentStatus(str, Enum):
@@ -137,6 +137,9 @@ class KnowledgeSourceReference(BaseModel):
     section_title: str | None = None
     excerpt: str
     score: float | None = None
+    document_version: int | None = None
+    content_fingerprint: str | None = None
+    retrieval_rank: int | None = None
 
 
 class LLMRAGOutput(BaseModel):
@@ -160,6 +163,7 @@ class KnowledgeAssistResponse(BaseModel):
     """Source-grounded reply draft and citation metadata returned to Agents/Admins."""
 
     ticket_id: str | None = None
+    ai_output_id: str | None = None
     answer: str
     grounded: bool
     insufficient_information: bool
@@ -171,3 +175,4 @@ class KnowledgeAssistResponse(BaseModel):
     reply_language: str | None = None
     reply_language_name: str | None = None
     cross_language_note: str | None = None
+    _failure_code: str | None = PrivateAttr(default=None)

@@ -39,6 +39,7 @@ import {
   TicketVolumeTrendChart,
 } from "./AnalyticsCharts";
 import { AnalyticsFilterBar } from "./AnalyticsFilterBar";
+import { FeedbackQualitySection } from "./FeedbackQualitySection";
 import {
   createDefaultAnalyticsFilters,
   formatComplianceRate,
@@ -400,6 +401,12 @@ export function AgentAnalyticsDashboard() {
           emptyDescription="No assigned tickets match the selected dates and filters."
         />
       </div>
+
+      <FeedbackQualitySection
+        mode="agent"
+        filters={filters}
+        dateValidationError={dateValidationError}
+      />
 
       {overview && overview.metric_notes.length > 0 && (
         <section

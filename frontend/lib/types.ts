@@ -121,6 +121,8 @@ export interface TriageResponse {
   detected_language_name?: string | null;
   language_detected_at?: string | null;
   language_uncertain?: boolean;
+  triage_output_id?: string | null;
+  reply_output_id?: string | null;
 }
 
 export type SLAState = "on_track" | "at_risk" | "met" | "breached";
@@ -827,6 +829,7 @@ export interface KnowledgeSourceReference {
 
 export interface KnowledgeAssistResponse {
   ticket_id: string | null;
+  ai_output_id?: string | null;
   answer: string;
   grounded: boolean;
   insufficient_information: boolean;
@@ -874,4 +877,390 @@ export interface TicketTranslationResponse {
   uncertain: boolean;
   ambiguity_note: string | null;
   provider: string;
+}
+
+export type AIOutputType = "TRIAGE_ANALYSIS" | "REPLY_DRAFT";
+export type ReviewType =
+  | "AGENT_USAGE"
+  | "TRIAGE_REVIEW"
+  | "HUMAN_QUALITY_REVIEW";
+export type UsageOutcome = "USED_AS_GENERATED" | "EDITED" | "REJECTED";
+export type CorrectnessAssessment = "YES" | "NO" | "UNSURE";
+export type QualityDecision = "PASS" | "NEEDS_IMPROVEMENT" | "FAIL";
+export type FeedbackLinkStatus =
+  | "NOT_GENERATED"
+  | "ACTIVE"
+  | "SUBMITTED"
+  | "EXPIRED"
+  | "REVOKED";
+
+export interface CustomerFeedbackTokenInfo {
+  id: string;
+  status: FeedbackLinkStatus;
+  created_at: string;
+  expires_at: string;
+  used_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface GenerateFeedbackLinkResponse {
+  message: string;
+  ticket_id: string;
+  feedback_url: string;
+  token_info: CustomerFeedbackTokenInfo;
+}
+
+export interface RevokeFeedbackLinkResponse {
+  message: string;
+  ticket_id: string;
+  link_status: FeedbackLinkStatus;
+}
+
+export interface CustomerFeedbackRecord {
+  id: string;
+  ticket_id: string;
+  rating: number;
+  comment: string | null;
+  submitted_at: string;
+}
+
+export interface TicketFeedbackOverviewResponse {
+  ticket_id: string;
+  ticket_status: string;
+  can_manage_link: boolean;
+  eligible_for_feedback: boolean;
+  link_status: FeedbackLinkStatus;
+  token_info: CustomerFeedbackTokenInfo | null;
+  feedback: CustomerFeedbackRecord | null;
+}
+
+export interface PublicFeedbackFormStateResponse {
+  valid: boolean;
+  status_message: string;
+  max_comment_length: number;
+  rating_labels: Record<string, string>;
+}
+
+export interface SubmitPublicFeedbackResponse {
+  message: string;
+  submitted_at: string;
+}
+
+export interface AIOutputSourceSnapshot {
+  document_id: string;
+  title: string;
+  chunk_id: string;
+  page_number: number | null;
+  section_title: string | null;
+  document_version?: number | null;
+  content_fingerprint?: string | null;
+  retrieval_rank?: number | null;
+  retrieval_score?: number | null;
+}
+
+export interface AIOutputSnapshotItem {
+  id: string;
+  ticket_id: string;
+  output_type: AIOutputType;
+  version: number;
+  content: string | null;
+  predicted_topic: string | null;
+  predicted_urgency: string | null;
+  confidence: number | null;
+  suggested_next_step: string | null;
+  language_code: string | null;
+  provider: string;
+  model_name: string | null;
+  used_fallback: boolean;
+  grounded: boolean;
+  sources: AIOutputSourceSnapshot[];
+  prompt_version: string | null;
+  generation_id?: string | null;
+  created_at: string;
+}
+
+export interface TicketAIOutputsResponse {
+  ticket_id: string;
+  items: AIOutputSnapshotItem[];
+}
+
+export interface AIOutputReviewItem {
+  id: string;
+  ticket_id: string;
+  ai_output_id: string;
+  reviewer_user_id: string;
+  reviewer_name: string;
+  reviewer_role: string;
+  review_type: ReviewType;
+  usage_outcome: UsageOutcome | null;
+  usefulness_rating: number | null;
+  category_correct: CorrectnessAssessment | null;
+  urgency_correct: CorrectnessAssessment | null;
+  relevance_rating: number | null;
+  factual_correctness_rating: number | null;
+  grounding_rating: number | null;
+  tone_clarity_rating: number | null;
+  policy_safety_rating: number | null;
+  overall_decision: QualityDecision | null;
+  reason: string | null;
+  reviewer_notes: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AIOutputReviewsResponse {
+  ticket_id: string;
+  ai_output_id: string;
+  can_submit_quality_review: boolean;
+  items: AIOutputReviewItem[];
+}
+
+export interface RatingBucketItem {
+  rating: number;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface CustomerSatisfactionMetrics {
+  submission_count: number;
+  average_rating: number | null;
+  rating_distribution: RatingBucketItem[];
+  eligible_opportunity_count: number;
+  responded_opportunity_count: number;
+  response_rate: number | null;
+}
+
+export interface DimensionRubricAverage {
+  dimension: string;
+  label: string;
+  average: number | null;
+  count: number;
+}
+
+export interface AIQualityMetrics {
+  total_usage_reviews: number;
+  used_as_generated_count: number;
+  edited_count: number;
+  rejected_count: number;
+  used_as_generated_rate: number | null;
+  edited_rate: number | null;
+  rejected_rate: number | null;
+  usefulness_rating_count: number;
+  average_usefulness_rating: number | null;
+  total_triage_reviews: number;
+  category_yes_count: number;
+  category_no_count: number;
+  category_unsure_count: number;
+  category_missing_count: number;
+  category_decided_count: number;
+  category_correctness_rate: number | null;
+  urgency_yes_count: number;
+  urgency_no_count: number;
+  urgency_unsure_count: number;
+  urgency_missing_count: number;
+  urgency_decided_count: number;
+  urgency_correctness_rate: number | null;
+  total_quality_reviews: number;
+  pass_count: number;
+  needs_improvement_count: number;
+  fail_count: number;
+  rubric_dimensions: DimensionRubricAverage[];
+}
+
+export interface FeedbackQualityAppliedFilters extends AnalyticsAppliedFilters {
+  language: string | null;
+  provider: string | null;
+  review_type: string | null;
+}
+
+export interface FeedbackQualityAnalyticsResponse {
+  period: AnalyticsPeriod;
+  scope: string;
+  filters: FeedbackQualityAppliedFilters;
+  customer_satisfaction: CustomerSatisfactionMetrics;
+  ai_quality: AIQualityMetrics;
+  metric_notes: string[];
+}
+
+export type AIGenerationOutputType =
+  | "TRIAGE_ANALYSIS"
+  | "REPLY_DRAFT"
+  | "TRANSLATION"
+  | "LANGUAGE_DETECTION";
+
+export type AIGenerationStatus =
+  | "STARTED"
+  | "SUCCEEDED"
+  | "FAILED"
+  | "CANCELLED";
+
+export type ActivityCategoryFilter =
+  | "all"
+  | "lifecycle"
+  | "assignment"
+  | "ai"
+  | "sla"
+  | "feedback";
+
+export interface AIGenerationSourceItem {
+  id: string;
+  generation_id: string;
+  knowledge_document_id: string | null;
+  document_version: number | null;
+  content_fingerprint: string | null;
+  chunk_id: string | null;
+  source_title_snapshot: string;
+  source_section: string | null;
+  page_number: number | null;
+  retrieval_rank: number | null;
+  retrieval_score: number | null;
+  score_label: string;
+  content_available: boolean;
+  document_status: string | null;
+  created_at: string;
+}
+
+export interface AIGenerationSourcesResponse {
+  generation_id: string;
+  ticket_id: string;
+  rag_enabled: boolean | null;
+  items: AIGenerationSourceItem[];
+}
+
+export interface LinkedReviewSummary {
+  usage_review_count: number;
+  latest_usage_outcome: UsageOutcome | null;
+  latest_usefulness_rating: number | null;
+  triage_review_count: number;
+  latest_category_correct: CorrectnessAssessment | null;
+  latest_urgency_correct: CorrectnessAssessment | null;
+  quality_review_count: number;
+  latest_quality_decision: QualityDecision | null;
+}
+
+export interface AIGenerationItem {
+  id: string;
+  ticket_id: string;
+  initiated_by_user_id: string | null;
+  initiated_by_name: string | null;
+  ai_output_id: string | null;
+  output_type: AIGenerationOutputType;
+  output_version: number | null;
+  provider: string;
+  model_name: string | null;
+  model_version: string | null;
+  template_version: string | null;
+  input_language: string | null;
+  output_language: string | null;
+  translation_applied: boolean | null;
+  rag_enabled: boolean | null;
+  used_fallback: boolean;
+  status: AIGenerationStatus;
+  started_at: string;
+  completed_at: string | null;
+  duration_ms: number | null;
+  safe_error_code: string | null;
+  evidence_summary: string | null;
+  grounding_status: string;
+  snapshot_content: string | null;
+  predicted_topic: string | null;
+  predicted_urgency: string | null;
+  confidence: number | null;
+  suggested_next_step: string | null;
+  sources: AIGenerationSourceItem[];
+  review_summary: LinkedReviewSummary;
+}
+
+export interface TicketAIGenerationsResponse {
+  ticket_id: string;
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  items: AIGenerationItem[];
+}
+
+export interface TicketActivityItem {
+  id: string;
+  ticket_id: string;
+  category: ActivityCategoryFilter;
+  event_type: string;
+  title: string;
+  actor_type: string;
+  actor_user_id: string | null;
+  actor_name: string | null;
+  occurred_at: string;
+  field_change: string | null;
+  description: string;
+  generation_id: string | null;
+  ai_output_id: string | null;
+}
+
+export interface TicketActivityResponse {
+  ticket_id: string;
+  category: ActivityCategoryFilter;
+  sort: string;
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+  items: TicketActivityItem[];
+}
+
+export interface AIGovernanceDatePoint {
+  date: string;
+  total: number;
+  succeeded: number;
+  failed: number;
+}
+
+export interface AIGovernanceBreakdownItem {
+  key: string;
+  label: string;
+  count: number;
+  percentage: number;
+}
+
+export interface AIGovernanceLatencyStats {
+  sample_count: number;
+  average_ms: number | null;
+  min_ms: number | null;
+  max_ms: number | null;
+  p50_ms: number | null;
+  p95_ms: number | null;
+}
+
+export interface AIGovernanceAppliedFilters {
+  start_date: string;
+  end_date: string;
+  output_type: AIGenerationOutputType | null;
+  provider: string | null;
+  language: string | null;
+  rag_enabled: boolean | null;
+  status: AIGenerationStatus | null;
+}
+
+export interface AIGovernanceResponse {
+  period: AnalyticsPeriod;
+  scope: string;
+  filters: AIGovernanceAppliedFilters;
+  total_attempts: number;
+  completed_attempts: number;
+  in_progress_count: number;
+  cancelled_count: number;
+  succeeded_count: number;
+  failed_count: number;
+  success_rate: number | null;
+  failure_rate: number | null;
+  latency: AIGovernanceLatencyStats;
+  rag_eligible_count: number;
+  rag_enabled_count: number;
+  rag_usage_share: number | null;
+  by_date: AIGovernanceDatePoint[];
+  by_output_type: AIGovernanceBreakdownItem[];
+  by_provider: AIGovernanceBreakdownItem[];
+  by_language: AIGovernanceBreakdownItem[];
+  ai_quality: AIQualityMetrics;
+  metric_notes: string[];
 }

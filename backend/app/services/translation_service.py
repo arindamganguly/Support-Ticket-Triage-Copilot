@@ -1,3 +1,4 @@
+import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import json
@@ -384,7 +385,38 @@ async def translate_ticket_for_user(
             provider="identity",
         )
 
+    from app.schemas.audit import AIGenerationOutputType, AIGenerationStatus
+    from app.services.ai_audit_service import (
+        classify_safe_provider_error,
+        complete_ai_generation,
+        fail_ai_generation,
+        start_ai_generation,
+    )
+
+    started_at = _utc_now()
+    gen_id, started_at = start_ai_generation(
+        db,
+        ticket_id=ticket.id,
+        initiated_by_user_id=current_user.id,
+        output_type=AIGenerationOutputType.TRANSLATION,
+        provider=(llm_provider.provider_name if llm_provider is not None else "unavailable"),
+        model_name=(getattr(llm_provider, "_model", None) if llm_provider is not None else None),
+        template_version="translation-v1",
+        input_language=effective_source_code,
+        output_language=target_lang.code,
+        translation_applied=True,
+        rag_enabled=None,
+        started_at=started_at,
+    )
+
     if llm_provider is None:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code="PROVIDER_UNCONFIGURED",
+            status=AIGenerationStatus.FAILED,
+        )
         raise TranslationServiceError(
             "On-demand translation requires an active external LLM provider (GEMINI_API_KEY). "
             "The original customer message remains unchanged and accessible."
@@ -406,15 +438,50 @@ async def translate_ticket_for_user(
             parsed = LLMTranslationOutput.model_validate(
                 json.loads(_strip_json_fences(repaired))
             )
+    except asyncio.CancelledError:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code="GENERATION_CANCELLED",
+            status=AIGenerationStatus.CANCELLED,
+        )
+        raise
     except LLMProviderError as exc:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code=classify_safe_provider_error(exc),
+            status=AIGenerationStatus.FAILED,
+        )
         raise TranslationServiceError(
             f"{exc} The original customer message remains unchanged and accessible."
         ) from exc
     except (ValueError, json.JSONDecodeError, ValidationError) as exc:
+        fail_ai_generation(
+            db,
+            generation_id=gen_id,
+            started_at=started_at,
+            safe_error_code="SCHEMA_VALIDATION_ERROR",
+            status=AIGenerationStatus.FAILED,
+        )
         raise TranslationServiceError(
             "Translation provider returned an unreadable response. "
             "The original customer message remains unchanged and accessible."
         ) from exc
+
+    complete_ai_generation(
+        db,
+        generation_id=gen_id,
+        started_at=started_at,
+        output_language=target_lang.code,
+        translation_applied=True,
+        evidence_summary=(
+            f"On-demand translation from {parsed.source_language or effective_source_code or 'unknown'} "
+            f"to {target_lang.code}."
+        ),
+    )
 
     return TicketTranslationResponse(
         ticket_id=ticket.id,
